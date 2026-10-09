@@ -514,7 +514,6 @@ Run `uv run --frozen --all-extras --group dev pip-audit --local` from `backend`.
 
 | Name | Email | Institution |
 |------|-------|-------------|
-| **Saurabh Singh** | s24cseu0487@bennett.edu.in | Bennett University |
 | **Krishna Gaur** | s24cseu0659@bennett.edu.in | Bennett University |
 
 ---
