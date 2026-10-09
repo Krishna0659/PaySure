@@ -1,13 +1,24 @@
+from app.schemas.command import CommandModel
 import uuid
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
+from urllib.parse import urlsplit
 
 
-class MessageCreate(BaseModel):
+class MessageCreate(CommandModel):
     invoice_id: uuid.UUID
-    content: str
-    file_url: str | None = None
-    file_name: str | None = None
+    content: str = Field(min_length=1,max_length=8000)
+    file_url: str | None = Field(default=None,max_length=2048)
+    file_name: str | None = Field(default=None,max_length=255)
+
+    @field_validator('file_url')
+    @classmethod
+    def safe_url(cls,value):
+        if value is not None:
+            url=urlsplit(value)
+            if url.scheme!='https' or not url.hostname or url.username or url.password:
+                raise ValueError('Attachment links must use HTTPS without embedded credentials')
+        return value
 
 
 class MessageResponse(BaseModel):

@@ -1,3 +1,6 @@
+import { safeAttachmentUrl } from '../lib/safe-url';
+import ProjectSettlementPanel from '../components/ProjectSettlementPanel';
+import { checkout } from '../lib/checkout';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/react';
@@ -9,7 +12,7 @@ import {
   ChevronDown, Zap, Shield, ExternalLink, Users, UserCheck,
 } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
-import { useUserContext } from '../context/UserContext';
+import { useUserContext } from '../context/user-context';
 import { apiFetch } from '../lib/api';
 import MinimalistDock from '../components/ui/minimal-dock';
 import UserAvatarDropdown from '../components/ui/UserAvatarDropdown';
@@ -28,7 +31,8 @@ const STATUS_CONFIG = {
   approved:     { icon: CheckCircle,   color: '#34D399', bg: 'rgba(52,211,153,0.1)',  label: 'Approved' },
   released:     { icon: DollarSign,    color: '#34D399', bg: 'rgba(52,211,153,0.15)', label: 'Released' },
   disputed:     { icon: AlertTriangle, color: '#F87171', bg: 'rgba(248,113,113,0.1)', label: 'Disputed' },
-  refunded:     { icon: Shield,        color: '#F87171', bg: 'rgba(248,113,113,0.1)', label: 'Refunded' },
+  settled:      { icon: Shield, color: '#60A5FA', bg: 'rgba(96,165,250,0.1)', label: 'Split settlement' },
+  refunded:     { icon: Shield,        color: '#F87171', bg: 'rgba(248,113,113,0.1)', label: 'Refund entitlement' },
 };
 
 // ──────────────────────────────────────────────
@@ -261,8 +265,8 @@ function MilestoneNode({ milestone, index, total, role, onAction, actionLoading 
                 {role === 'client' && milestone.status === 'submitted' && (
                   <>
                     <ActionButton variant="primary" loading={actionLoading}
-                      onClick={() => onAction('release', milestone.id)}>
-                      <CheckCircle size={14} /> Approve & Pay
+                      onClick={() => onAction('approve', milestone.id)}>
+                      <CheckCircle size={14} /> Approve Work
                     </ActionButton>
                     {!showReject ? (
                       <ActionButton variant="warning" onClick={() => setShowReject(true)}>
@@ -336,8 +340,8 @@ function ChatBubble({ msg, isOwn }) {
         <p style={{ fontSize: '0.82rem', color: '#E2E8F0', margin: 0, lineHeight: 1.5 }}>
           {msg.content}
         </p>
-        {msg.file_url && (
-          <a href={msg.file_url} target="_blank" rel="noreferrer"
+        {safeAttachmentUrl(msg.file_url) && (
+          <a href={safeAttachmentUrl(msg.file_url)} target="_blank" rel="noreferrer"
             style={{ fontSize: '0.72rem', color: '#60A5FA', display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
             <ExternalLink size={10} /> {msg.file_name || 'Attachment'}
           </a>
@@ -477,6 +481,7 @@ export default function InvoiceDetailPage() {
   }, [id, getToken]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronizes an external request; state updates happen after await.
     if (!profileLoading && profile) fetchInvoice();
   }, [profile, profileLoading, fetchInvoice]);
 
@@ -499,10 +504,12 @@ export default function InvoiceDetailPage() {
   }, [id, getToken, role]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronizes an external request; state updates happen after await.
     if (activeTab === 'applications' && profile) fetchApplications();
   }, [activeTab, profile, fetchApplications]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronizes an external request; state updates happen after await.
     if (activeTab === 'my-application' && profile) fetchMyApplication();
   }, [activeTab, profile, fetchMyApplication]);
 
@@ -533,6 +540,8 @@ export default function InvoiceDetailPage() {
         await apiFetch(`/milestones/${milestoneId}/submit`, { 
           getToken, method: 'POST', body: { notes: extra } 
         });
+      } else if (action === 'approve') {
+        await apiFetch(`/milestones/${milestoneId}/approve`, { getToken, method: 'POST' });
       } else if (action === 'release') {
         await apiFetch(`/milestones/${milestoneId}/release`, { getToken, method: 'POST' });
       } else if (action === 'reject') {
@@ -549,21 +558,10 @@ export default function InvoiceDetailPage() {
   };
 
   // ── Terminate Project ──
-  const handleTerminate = async () => {
-    if (!confirm('Are you sure? Remaining escrow will be refunded and the project will be cancelled.')) return;
-    setActionLoading(true);
-    try {
-      await apiFetch(`/invoices/${id}/terminate`, { getToken, method: 'POST' });
-      await fetchInvoice();
-    } catch (e) { alert(e.message); }
-    finally { setActionLoading(false); }
-  };
-
-  // ── Fund Project ──
   const handleFundProject = async () => {
     setActionLoading(true);
     try {
-      await apiFetch(`/invoices/${id}/fund`, { getToken, method: 'POST' });
+      await checkout(invoice, getToken);
       await fetchInvoice();
     } catch (e) {
       alert(e.message);
@@ -744,6 +742,7 @@ export default function InvoiceDetailPage() {
 
           {/* Tabs */}
           <FadeUp delay={0.1}>
+            <ProjectSettlementPanel invoice={invoice} profile={profile} onChange={fetchInvoice} />
             <div style={{ display: 'flex', gap: 6, marginBottom: 20, overflowX: 'auto', paddingBottom: 4 }}>
               <TabButton active={activeTab === 'milestones'} onClick={() => setActiveTab('milestones')} icon={FileText}>
                 Milestones
@@ -845,15 +844,6 @@ export default function InvoiceDetailPage() {
                           actionLoading={actionLoading}
                         />
                       ))}
-                  </div>
-                )}
-
-                {/* Client: Terminate button */}
-                {role === 'client' && ['in_progress', 'funded'].includes(invoice.status) && (
-                  <div style={{ marginTop: 24 }}>
-                    <ActionButton variant="danger" onClick={handleTerminate} loading={actionLoading}>
-                      <AlertTriangle size={14} /> Terminate Project
-                    </ActionButton>
                   </div>
                 )}
 

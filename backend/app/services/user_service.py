@@ -11,7 +11,9 @@ def get_user_by_id(db: Session, user_id: uuid.UUID) -> User:
     """Fetches a user by their UUID, raises 404 if not found."""
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
     return user
 
 
@@ -51,11 +53,36 @@ def create_user(db: Session, data: UserCreate, clerk_id: str | None = None) -> U
     return user
 
 
-def update_user(db: Session, user_id: uuid.UUID, data: UserUpdate) -> User:
+def update_user(
+    db: Session, user_id: uuid.UUID, data: UserUpdate, *, actor_id=None
+) -> User:
     """Updates allowed user fields — only modifies fields that are provided."""
     user = get_user_by_id(db, user_id)
 
     update_data = data.model_dump(exclude_unset=True)
+    allowed = {"full_name", "phone"}
+    from app.schemas.user import AdminUserUpdate
+
+    if isinstance(data, AdminUserUpdate):
+        if actor_id is None:
+            raise HTTPException(403, "Administrative actor required")
+        allowed.add("is_active")
+        from app.models.security_event import SecurityEvent
+
+        db.add(
+            SecurityEvent(
+                action="admin.account_update",
+                actor=str(actor_id),
+                target_id=str(user_id),
+                reason="Changed fields: " + ", ".join(sorted(update_data)),
+            )
+        )
+    if set(update_data) - allowed:
+        raise HTTPException(403, "Protected account fields cannot be changed")
+    from app.models import ClosureRequest
+    closure=db.query(ClosureRequest).filter_by(user_id=user.id,status='completed').first()
+    if closure:
+        raise HTTPException(409,'Closed identity cannot be reactivated or edited')
     for field, value in update_data.items():
         setattr(user, field, value)
 
@@ -70,7 +97,32 @@ def get_all_users(db: Session, skip: int = 0, limit: int = 50) -> list[User]:
 
 
 def delete_user(db: Session, user_id: uuid.UUID) -> None:
-    """Permanently deletes a user from the database."""
-    user = get_user_by_id(db, user_id)
-    db.delete(user)
+    raise HTTPException(409, "Raw account deletion is disabled; use the audited closure workflow")
+
+
+def complete_onboarding(db: Session, user_id: uuid.UUID, data) -> User:
+    # Atomic conditional update prevents two concurrent requests from changing a locked role.
+    changed = (
+        db.query(User)
+        .filter(
+            User.id == user_id,
+            User.is_active.is_(True),
+            User.is_onboarded.is_(False),
+            User.role.in_([UserRole.client, UserRole.freelancer]),
+        )
+        .update(
+            {
+                "role": data.role,
+                "full_name": data.full_name,
+                "phone": data.phone,
+                "is_onboarded": True,
+            },
+            synchronize_session=False,
+        )
+    )
+    if changed != 1:
+        db.rollback()
+        raise HTTPException(409, "Onboarding is already complete or unavailable")
     db.commit()
+    db.expire_all()
+    return get_user_by_id(db, user_id)

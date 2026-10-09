@@ -1,6 +1,7 @@
+import { WS_ORIGIN } from '@/lib/config';
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-const WS_BASE = import.meta.env.VITE_WS_URL || import.meta.env.VITE_API_URL?.replace(/^http/, 'ws') || 'ws://localhost:8000';
+const WS_BASE = WS_ORIGIN;
 const MAX_RETRIES = 5;
 const BASE_BACKOFF_MS = 1000;
 
@@ -34,27 +35,28 @@ export function useWebSocketChat(invoiceId, { enabled, getToken, onMessage }) {
     setConnected(false);
   }, []);
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async function connectSocket() {
     if (!isMountedRef.current || !invoiceId) return;
 
     try {
-      const token = await getToken();
+      const token = await getToken({ skipCache: true });
       if (!token || !isMountedRef.current) return;
 
-      const url = `${WS_BASE}/api/v1/ws/chat/${invoiceId}?token=${encodeURIComponent(token)}`;
+      const url = `${WS_BASE}/api/v1/ws/chat/${invoiceId}`;
       const ws = new WebSocket(url);
       wsRef.current = ws;
 
       ws.onopen = () => {
         if (!isMountedRef.current) { ws.close(); return; }
         retryCountRef.current = 0;
-        setConnected(true);
+        ws.send(JSON.stringify({type: 'authenticate', token}));
       };
 
       ws.onmessage = (event) => {
         if (!isMountedRef.current) return;
         try {
           const msg = JSON.parse(event.data);
+          if (msg.type === 'authenticated') { setConnected(true); return; }
           if (msg.error) return; // server-side error frame, ignore
           onMessage?.(msg);
         } catch {
@@ -71,14 +73,15 @@ export function useWebSocketChat(invoiceId, { enabled, getToken, onMessage }) {
         setConnected(false);
         wsRef.current = null;
 
-        // Don't reconnect on auth errors (4001, 4003, 4004)
-        if (event.code >= 4001 && event.code <= 4004) return;
+        // Expired short-lived tokens (4001) retry with a fresh Clerk token.
+        // Disabled/unauthorized accounts (4003) and missing rooms (4004) stop.
+        if (event.code === 4003 || event.code === 4004) return;
 
         if (retryCountRef.current < MAX_RETRIES) {
           const delay = BASE_BACKOFF_MS * Math.pow(2, retryCountRef.current);
           retryCountRef.current += 1;
           retryTimerRef.current = setTimeout(() => {
-            if (isMountedRef.current) connect();
+            if (isMountedRef.current) connectSocket();
           }, delay);
         }
       };

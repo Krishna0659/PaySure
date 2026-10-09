@@ -1,52 +1,61 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.backends.legacy:build"
+requires = ["setuptools>=83,<84", "wheel>=0.46,<1"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "paysure-backend"
 version = "1.0.0"
-description = "Milestone-Based Escrow Payment Protection Platform"
-authors = [
-    { name = "Saurabh Singh", email = "s24cseu0487@bennett.edu.in" },
-    { name = "Krishna Gaur", email = "s24cseu0659@bennett.edu.in" },
-]
-requires-python = ">=3.13"
+description = "Milestone-based payment protection platform"
+requires-python = ">=3.13,<3.14"
 readme = "README.md"
-license = { text = "MIT" }
+authors = [
+    {name = "Saurabh Singh", email = "s24cseu0487@bennett.edu.in"},
+    {name = "Krishna Gaur", email = "s24cseu0659@bennett.edu.in"},
+]
+dependencies = [
+    "alembic>=1.20.0,<2",
+    "bcrypt==5.0.0",
+    "cryptography>=50.0.2,<51",
+    "email-validator>=2.3,<3",
+    "fastapi>=0.142.2,<0.143",
+    "starlette>=1.7.0,<1.8",
+    "psycopg2-binary>=2.9.11,<3",
+    "pydantic>=2.12.5,<3",
+    "pydantic-settings>=2.15.0,<3",
+    "PyJWT[crypto]>=2.15.1,<3",
+    "slowapi>=0.1.10,<0.2",
+    "SQLAlchemy>=2.0.46,<2.1",
+    "uvicorn>=0.54.0,<0.55",
+    "websockets>=16,<17",
+]
+
+[project.optional-dependencies]
+payments = ["razorpay==2.0.1"]
+sendgrid = ["sendgrid>=6.12.5,<7"]
+
+[dependency-groups]
+test = ["httpx==0.28.1", "pytest>=9.1.1,<10", "pytest-asyncio>=1.4.0,<2"]
+dev = [
+    {include-group = "test"},
+    "black>=26.3.1,<27",
+    "build>=1.6.1,<2",
+    "setuptools>=83,<84",
+    "wheel>=0.46,<1",
+    "pip-audit>=2.10.1,<3",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
 
 [tool.pytest.ini_options]
-# Tells pytest where to find tests and sets async mode
 testpaths = ["tests"]
 asyncio_mode = "auto"
-python_files = ["test_*.py"]
-python_functions = ["test_*"]
-python_classes = ["Test*"]
 filterwarnings = ["ignore::DeprecationWarning"]
+markers = [
+    "migration: PostgreSQL migration and schema infrastructure checks",
+    "application_defect: documented business-rule contracts still failing beyond milestone 2",
+]
 
 [tool.black]
-# Black code formatter settings
 line-length = 88
 target-version = ["py313"]
-include = '\.pyi?$'
-exclude = '''
-/(
-    \.git
-  | \.venv
-  | venv
-  | alembic/versions
-)/
-'''
-
-[tool.isort]
-# Import sorting compatible with Black
-profile = "black"
-line_length = 88
-skip = ["alembic/versions", "venv", ".venv"]
-
-[tool.mypy]
-# Type checking settings
-python_version = "3.13"
-ignore_missing_imports = true
-warn_return_any = false
-warn_unused_configs = true
-exclude = ["alembic/", "venv/"]

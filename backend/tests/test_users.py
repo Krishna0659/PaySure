@@ -58,3 +58,23 @@ class TestUpdateProfile:
         """Update without auth returns 401."""
         response = client.put("/api/v1/users/me", json={"full_name": "Hacker"})
         assert response.status_code == 401
+
+# These tests cover authentication and therefore do not use the business auth override.
+@pytest.fixture
+def client(security_client, signer):
+    return security_client
+
+
+@pytest.fixture
+def freelancer_headers(freelancer_user, signer):
+    return signer(sub=freelancer_user.clerk_id)
+
+
+@pytest.fixture
+def client_headers(client_user, signer):
+    return signer(sub=client_user.clerk_id)
+
+
+@pytest.fixture
+def admin_headers(admin_user, signer):
+    return signer(sub=admin_user.clerk_id)

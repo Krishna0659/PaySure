@@ -127,8 +127,8 @@ export default function UserAvatarDropdown() {
 
             {/* Menu Items */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <MenuItem icon={User} label="Profile" onClick={() => setIsOpen(false)} />
-              <MenuItem icon={Settings} label="Settings" onClick={() => setIsOpen(false)} />
+              <MenuItem icon={User} label="Profile" onClick={() => {setIsOpen(false);navigate('/account');}} />
+              <MenuItem icon={Settings} label="Settings" onClick={() => {setIsOpen(false);navigate('/account');}} />
               <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', margin: '4px 0' }} />
               <MenuItem icon={LogOut} label="Log out" onClick={handleLogout} danger />
             </div>

@@ -1,60 +1,46 @@
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import { apiErrorMessage } from '../lib/api-error'
+import { API_ORIGIN } from '@/lib/config'
+import { useState, useEffect } from 'react'
 import { useAuth } from '@clerk/react'
+import { UserContext } from './user-context'
 
-const UserContext = createContext(null)
-
+// Changing identities remounts the state owner, so another user's profile is
+// never displayed while a new request is in flight.
 export function UserProvider({ children }) {
-  const { getToken, isSignedIn, userId } = useAuth()
+  const { userId } = useAuth()
+  return <ProfileProvider key={userId || 'signed-out'}>{children}</ProfileProvider>
+}
+
+function ProfileProvider({ children }) {
+  const { getToken, isLoaded, isSignedIn } = useAuth()
   const [profile, setProfile] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [pending, setPending] = useState(true)
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    // If signed out, or if the user changed and we still have old data
-    if (!isSignedIn) {
-      setLoading(false)
-      setProfile(null)
-      return
-    }
-
-    if (profile && profile.clerk_id !== userId) {
-      setProfile(null);
-      setLoading(true);
-    }
-
-    let isMounted = true
+    if (!isSignedIn) return
+    let active = true
     const fetchProfile = async () => {
       try {
         const token = await getToken()
-        if (!token) throw new Error("No token")
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/users/me`, {
+        if (!token) throw new Error('No token')
+        const res = await fetch(`${API_ORIGIN}/api/v1/users/me/sync`, {
+          method: 'POST',
           headers: { Authorization: `Bearer ${token}` }
         })
-        if (res.ok) {
-          const data = await res.json()
-          if (isMounted) setProfile(data.data)
-        } else {
-          if (isMounted) setError("Failed to fetch profile")
-        }
+        if (!res.ok) { const failure = await res.json().catch(() => ({})); throw new Error(apiErrorMessage(failure, res.status)); }
+        const data = await res.json()
+        if (active) { setProfile(data.data); setError(null) }
       } catch (err) {
-        if (isMounted) setError(err.message)
-        console.error("Failed to fetch backend profile", err)
+        if (active) setError(err.message)
       } finally {
-        if (isMounted) setLoading(false)
+        if (active) setPending(false)
       }
     }
-
     fetchProfile()
-    return () => { isMounted = false }
-  }, [isSignedIn, getToken, userId])
+    return () => { active = false }
+  }, [isSignedIn, getToken])
 
-  const value = { profile, loading, error, setProfile }
-
-  return <UserContext.Provider value={value}>{children}</UserContext.Provider>
-}
-
-export function useUserContext() {
-  const ctx = useContext(UserContext)
-  if (!ctx) throw new Error("useUserContext must be used within a UserProvider")
-  return ctx
+  const loading = !isLoaded || (isSignedIn && pending)
+  return <UserContext.Provider value={{ profile, loading, error, setProfile }}>{children}</UserContext.Provider>
 }

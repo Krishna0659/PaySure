@@ -6,7 +6,7 @@ import {
   CreditCard, Shield, Wallet, Clock, CheckCircle,
 } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
-import { useUserContext } from '../context/UserContext';
+import { useUserContext } from '../context/user-context';
 import { apiFetch } from '../lib/api';
 import MinimalistDock from '../components/ui/minimal-dock';
 import UserAvatarDropdown from '../components/ui/UserAvatarDropdown';
@@ -153,14 +153,14 @@ export default function PaymentsPage() {
                 <>
                   <StatCard label="Total Deposited" value={`₹${summary.total_deposited?.toLocaleString() || '0'}`} />
                   <StatCard label="Escrow Locked" value={`₹${summary.locked_in_escrow?.toLocaleString() || '0'}`} />
-                  <StatCard label="Total Paid Out" value={`₹${summary.total_released?.toLocaleString() || '0'}`} />
-                  <StatCard label="Total Refunded" value={`₹${summary.total_refunded?.toLocaleString() || '0'}`} sub="Returned funds" />
+                  <StatCard label="Released Entitlements" value={`₹${summary.total_released?.toLocaleString() || '0'}`} />
+                  <StatCard label="Refund Entitlement" value={`₹${summary.total_refunded?.toLocaleString() || '0'}`} sub="Provider refund shown separately" />
                 </>
               ) : (
                 <>
-                  <StatCard label="Total Earned" value={`₹${summary.total_earned?.toLocaleString() || '0'}`} />
+                  <StatCard label="Available Earned Entitlement" value={`₹${summary.total_earned?.toLocaleString() || '0'}`} />
                   <StatCard label="Escrow Balance" value={`₹${summary.in_escrow?.toLocaleString() || '0'}`} />
-                  <StatCard label="Total Paid Out" value={`₹${summary.total_released?.toLocaleString() || '0'}`} />
+                  <StatCard label="Released Entitlements" value={`₹${summary.total_released?.toLocaleString() || '0'}`} />
                 </>
               )}
             </div>

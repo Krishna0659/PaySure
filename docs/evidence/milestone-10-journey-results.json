@@ -1,0 +1,33 @@
+{
+  "scope": "Real Chromium with test-owned Clerk signing key and provider transport, isolated migrated PostgreSQL; external SSO/checkout not certified",
+  "results": [
+    {
+      "name": "Creation failure preserves inputs",
+      "status": "PASS"
+    },
+    {
+      "name": "Atomic creation and verified capture show 100 INR",
+      "status": "PASS"
+    },
+    {
+      "name": "Freelancer proposal and atomic client assignment",
+      "status": "PASS"
+    },
+    {
+      "name": "Client approval then release conserves accounting",
+      "status": "PASS"
+    },
+    {
+      "name": "Profile save, account export and obligation-protected closure",
+      "status": "PASS"
+    },
+    {
+      "name": "Unapproved provider setup surfaces failure",
+      "status": "PASS"
+    },
+    {
+      "name": "Admin reporting and refused premature account closure",
+      "status": "PASS"
+    }
+  ]
+}

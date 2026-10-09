@@ -1,3 +1,4 @@
+from app.core.policy import get_actor
 import uuid
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
@@ -5,7 +6,9 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.schemas.message import MessageCreate, MessageResponse
 from app.services.message_service import (
-    send_message, get_messages_for_invoice, enrich_message_response,
+    send_message,
+    get_messages_for_invoice,
+    enrich_message_response,
 )
 from app.core.security import get_current_user
 from app.utils.response import success_response
@@ -17,10 +20,10 @@ router = APIRouter(prefix="/messages", tags=["Messages"])
 def post_message(
     data: MessageCreate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Send a message in an invoice's project chat."""
-    msg = send_message(db, data, sender_id=current_user.id)
+    msg = send_message(db, data, actor=actor)
     return success_response(
         data=enrich_message_response(msg),
         message="Message sent",
@@ -31,10 +34,8 @@ def post_message(
 def get_invoice_messages(
     invoice_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Fetches all messages for a given invoice project chat — newest-last."""
-    messages = get_messages_for_invoice(db, invoice_id, requester_id=current_user.id)
-    return success_response(
-        data=[enrich_message_response(m) for m in messages]
-    )
+    messages = get_messages_for_invoice(db, invoice_id, actor=actor)
+    return success_response(data=[enrich_message_response(m) for m in messages])

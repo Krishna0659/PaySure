@@ -1,18 +1,21 @@
+> Baseline update: follow the locked installation below and [migration/CI runbook](docs/baseline.md). Dependency scan results and disposition are in [the advisory register](docs/dependency-advisories.md).
+
+> Security update: milestone 1 adds configured Clerk v2 verification, MFA for admins, one-time onboarding and default-off money operations. Follow [the security setup](docs/milestone-1-security.md). **Real-money launch remains blocked** by the [unapproved partner operating model](docs/payment-operating-model.md) and remaining audit findings.
+
 <div align="center">
 
 # 💳 PaySure
 
 ### Milestone-Based Escrow Payment Protection Platform
 
-*Get paid. Every milestone. No disputes.*
+*A prototype for milestone-based freelance payment protection.*
 
 Checkout the live website --> https://paysure-ashen.vercel.app
 
-[![Python](https://img.shields.io/badge/Python-3.13+-3776AB?logo=python&logoColor=white)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.142-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-latest-4169E1?logo=postgresql&logoColor=white)](https://postgresql.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)](https://postgresql.org)
 
 </div>
 
@@ -42,7 +45,7 @@ Checkout the live website --> https://paysure-ashen.vercel.app
 
 > *Clients fear paying for work that isn't delivered. Freelancers fear delivering work without payment.*
 
-PaySure acts as a **neutral escrow agent** — client funds are locked securely before work begins, and released automatically per milestone only after the client approves. Both parties are protected at every step.
+The intended promise is to lock client funds before work and release them per approved milestone. This prototype does **not** yet satisfy that promise safely: remaining accounting, dispute and reconciliation defects block real-money operation. It is not an approved escrow custodian.
 
 **Domain:** FinTech / Freelance / Gig Economy  
 **Target Market:** India (INR currency, Razorpay payment gateway)  
@@ -52,22 +55,24 @@ PaySure acts as a **neutral escrow agent** — client funds are locked securely 
 
 ## ✨ Features
 
+Implemented surfaces below are not a guarantee of financial correctness. Money operations are disabled by default; see the audit blockers in the baseline runbook.
+
 | Feature | Description |
 |---------|-------------|
 | 🔐 **Secure Authentication** | Clerk-powered OAuth/SSO with JWT verification (RS256) |
 | 🧾 **Invoice Management** | Create, send, cancel, and track invoices with milestone breakdowns |
 | 🏁 **Milestone Lifecycle** | Full state machine: `pending → in_progress → submitted → approved → released` |
 | 🔒 **Escrow Engine** | Client funds locked per invoice; released milestone-by-milestone |
-| 💰 **Wallet System** | Per-user wallet with spendable balance and escrow balance tracking |
+| 💰 **Wallet System** | Journal-derived earned entitlement, project allocations and provider reservations; reusable balances disabled |
 | 💳 **Razorpay Integration** | Payment orders, HMAC-SHA256 signature verification, webhook support |
 | ⚖️ **Dispute Resolution** | Client raises dispute → Admin reviews → Admin resolves (pay/refund) |
 | 📝 **Application System** | Freelancers apply to funded projects with proposals; clients accept/reject |
 | 💬 **Real-Time Chat** | Per-invoice WebSocket chat rooms with message persistence |
-| ⏱️ **Auto-Approval** | Submitted milestones auto-approved after 24 hours if client is inactive |
+| ⏱️ **Auto-Approval** | Optional bilateral policy: durable release after 24h from explicit recipient acknowledgement; disputes hold automation |
 | 📧 **Email Notifications** | Pluggable provider (SendGrid / Resend) for key lifecycle events |
 | 🛡️ **Admin Dashboard** | Platform-wide oversight: users, invoices, transactions, activity logs |
 | 📊 **Role-Aware Dashboard** | Distinct stats views for freelancers vs clients |
-| ⭐ **Ratings System** | Post-project reviews for both parties |
+| ⭐ **Ratings System** | Client-to-freelancer reviews after completion; reciprocal reviews are not implemented |
 
 ---
 
@@ -77,7 +82,7 @@ PaySure acts as a **neutral escrow agent** — client funds are locked securely 
 Step 1: Freelancer creates an invoice with milestone breakdown
          └─→ Sends it to the client
 
-Step 2: Client funds the invoice from their wallet
+Step 2: Client funds the invoice through verified Razorpay checkout
          └─→ Funds are locked in escrow (safe — neither party can touch)
 
 Step 3: Freelancers apply to the funded project
@@ -85,7 +90,7 @@ Step 3: Freelancers apply to the funded project
 
 Step 4: Work begins milestone by milestone
          Freelancer works → Submits → Client Reviews:
-           ✅ Approve  → Payment released to freelancer wallet
+           ✅ Approve work → Explicit release creates earned entitlement; provider transfer is separate
            ❌ Reject   → Freelancer reworks and resubmits
            ⚠️ Dispute  → Admin intervenes and decides
          (Auto-approved after 24h if client doesn't respond)
@@ -100,15 +105,15 @@ Step 5: All milestones completed → Escrow fully released → Invoice marked co
 ### Backend
 | Technology | Role |
 |-----------|------|
-| **Python 3.13+** | Runtime |
+| **Python 3.13** | Runtime |
 | **FastAPI** | REST API framework (async ASGI) |
 | **SQLAlchemy 2.x** | ORM (modern `Mapped` style) |
 | **PostgreSQL** | Primary database |
-| **Alembic** | Database migrations (7 versions) |
+| **Alembic** | Database migrations (9 revisions) |
 | **Clerk** | Authentication (JWT/JWKS, RS256) |
 | **Razorpay** | Payment gateway |
-| **python-jose** | JWT decoding |
-| **passlib[bcrypt]** | Password hashing |
+| **PyJWT + cryptography** | Configured RS256 verification |
+| **bcrypt 5** | Legacy bcrypt verification and bounded new password hashing |
 | **pydantic-settings** | Environment config |
 | **Uvicorn** | ASGI server |
 | **SendGrid / Resend** | Email (pluggable adapters) |
@@ -120,10 +125,10 @@ Step 5: All milestones completed → Escrow fully released → Invoice marked co
 | **Vite 8** | Build tool / dev server |
 | **React Router DOM v7** | Client-side routing |
 | **Tailwind CSS v4** | Utility-first styling |
-| **shadcn/ui + Radix UI** | Accessible component primitives |
+| **Local React components** | Application UI components |
 | **Framer Motion v12** | Animations and transitions |
 | **Clerk React** | Auth UI + session management |
-| **Axios** | HTTP client |
+| **Browser fetch** | HTTP client |
 | **Three.js** | 3D visual effects |
 | **Lucide React** | Icon library |
 | **Geist + Cabinet Grotesk** | Typography |
@@ -134,8 +139,8 @@ Step 5: All milestones completed → Escrow fully released → Invoice marked co
 | pytest + httpx | Backend integration tests |
 | pytest-asyncio | Async test support |
 | black | Code formatter |
-| isort | Import sorter |
-| mypy | Static type checking |
+| uv / pip-audit | Locked Python installation and advisory checks |
+| Node test runner | Frontend configuration contracts |
 | ESLint | Frontend linting |
 
 ---
@@ -145,7 +150,7 @@ Step 5: All milestones completed → Escrow fully released → Invoice marked co
 ```
 ┌─────────────────────────────────────────┐
 │           React SPA (Vite)              │
-│   Clerk Auth · Axios · Framer Motion   │
+│   Clerk Auth · fetch · Framer Motion   │
 └────────────────┬────────────────────────┘
                  │ REST (JWT Bearer) + WebSocket
                  ▼
@@ -183,7 +188,7 @@ Step 5: All milestones completed → Escrow fully released → Invoice marked co
 
 ## 🗄 Database Design
 
-### Entity Overview (9 Tables)
+### Entity Overview (12 application tables + Alembic version table)
 
 ```
 users ──────────────────────────────────────────┐
@@ -204,6 +209,8 @@ users ────────────────────────�
                           │                      │
                      wallet_transactions ─────── ┘
 ```
+
+`messages`, `ratings` and `security_events` supplement the core tables pictured above.
 
 ### Key Enumerations
 
@@ -232,7 +239,8 @@ users ────────────────────────�
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | GET | `/users/me` | Any | Get current user profile |
-| PUT | `/users/me` | Any | Update profile (role locked after onboarding) |
+| PUT | `/users/me` | Any | Update full name and phone only |
+| POST | `/users/me/onboarding` | Any | Choose client/freelancer once; server completes onboarding |
 | GET | `/users/me/dashboard` | Any | Role-aware dashboard stats |
 | GET | `/users/{id}` | Admin | Fetch any user by ID |
 | GET | `/users/` | Admin | List all users (paginated) |
@@ -249,7 +257,7 @@ users ────────────────────────�
 | GET | `/invoices/{id}` | Any | Get invoice detail + milestones + escrow |
 | PUT | `/invoices/{id}` | Freelancer | Update invoice (draft/sent only) |
 | POST | `/invoices/{id}/send` | Freelancer | Send to client (DRAFT → SENT) |
-| POST | `/invoices/{id}/fund` | Client | Fund from wallet → creates escrow |
+| POST | `/invoices/{id}/fund` | Client | Disabled unless reusable balances have explicit partner approval |
 | POST | `/invoices/{id}/cancel` | Any | Cancel invoice (pre-funding) |
 | POST | `/invoices/{id}/terminate` | Client | Terminate project; refund remaining escrow |
 
@@ -277,7 +285,7 @@ users ────────────────────────�
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | GET | `/wallet` | Any | Get wallet balance + escrow balance |
-| POST | `/wallet/deposit` | Any | Deposit funds to wallet |
+| — | `/wallet/deposit` | — | Removed; synthetic deposits are not supported |
 | GET | `/wallet/transactions` | Any | Transaction history |
 | POST | `/payments/create-order` | Client | Create Razorpay order |
 | POST | `/payments/verify` | Any | Verify payment signature; fund escrow |
@@ -329,7 +337,7 @@ users ────────────────────────�
 <summary><strong>💬 WebSocket Chat</strong></summary>
 
 ```
-ws://localhost:8000/ws/chat/{invoice_id}?token=<clerk_jwt>
+ws://localhost:8000/api/v1/ws/chat/{invoice_id}?token=<clerk_jwt>
 ```
 - Bidirectional real-time chat per invoice
 - Only accessible by the invoice's client and freelancer
@@ -364,168 +372,105 @@ PaySure/
 │   │   │   ├── security.py      # Clerk JWT + RBAC
 │   │   │   └── logging.py
 │   │   ├── db/                  # SQLAlchemy base + session
-│   │   ├── models/              # 10 SQLAlchemy models
+│   │   ├── models/              # ORM models
 │   │   ├── schemas/             # Pydantic request/response DTOs
 │   │   ├── services/            # Business logic (15 service files)
 │   │   └── utils/               # Exception handlers + response helpers
-│   ├── alembic/                 # 7 migration versions
-│   ├── tests/                   # 8 test modules
+│   ├── alembic/                 # 9 migration revisions
+│   ├── tests/                   # PostgreSQL, security and business tests
 │   ├── pyproject.toml           # Build + tooling config
 │   └── requirements.txt
 └── frontend/
     └── src/
         ├── App.jsx              # Routes + auth guards
         ├── pages/               # 11 page components
-        ├── components/          # Shared UI components (shadcn/ui)
+        ├── components/          # Local shared UI components
         ├── context/             # UserContext (global user state)
         ├── lib/                 # Auth guard HOCs
         ├── hooks/               # Custom React hooks
-        └── config/              # Axios base config
+        └── lib/config.js        # Validated API / WebSocket origins
 ```
 
 ---
 
 ## 🚀 Getting Started
 
-### Prerequisites
+Supported baseline: **Python 3.13.11, uv 0.12.23, PostgreSQL 18.4, Node 24.19.0, npm 12.2.0**. Runtime pins live in `backend/.python-version` and `frontend/.node-version`. Other major runtime/database versions are unverified. Docker Compose is optional; an existing local PostgreSQL installation also works.
 
-- Python 3.13+
-- Node.js 20+
-- PostgreSQL (local or cloud)
-- Clerk account at [clerk.com](https://clerk.com)
-- Razorpay account (test mode) at [razorpay.com](https://razorpay.com) *(optional for local dev)*
+From the repository root, provision the local development and empty test databases:
 
----
+```bash
+docker compose up -d --wait postgres
+python -m pip install uv==0.12.23
+```
+
+Compose binds PostgreSQL to loopback and uses example credentials only. If using your own PostgreSQL, create databases `paysure` and `paysure_test`; the local test role needs CREATEDB for isolated migration fixtures. Never point tests at a production database. Do not delete an existing volume to repair a migration failure.
 
 ### Backend Setup
 
 ```bash
-# 1. Navigate to backend directory
 cd backend
-
-# 2. Create and activate virtual environment
-python -m venv venv
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
-
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Copy and configure environment variables
+uv sync --frozen --all-extras --group dev
 cp .env.example .env
-# Edit .env with your credentials (see Environment Variables section)
-
-# 5. Run database migrations
-alembic upgrade head
-
-# 6. Start the development server
-uvicorn app.main:app --reload --port 8000
+# Edit Clerk trust settings for your own TEST Clerk instance before signing in.
+uv run --frozen alembic upgrade head
+uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-API is now running at:
-- **API:** `http://localhost:8000`
-- **Swagger Docs:** `http://localhost:8000/docs`
-- **ReDoc:** `http://localhost:8000/redoc`
-- **Health Check:** `http://localhost:8000/health`
+`/health` confirms the process responds; it is not a database readiness probe. `/docs` and `/redoc` are available only with `OPENAPI_ENABLED=true` (the example defaults to false). Database readiness/schema compatibility is covered by migration tests.
 
----
+`uv.lock` is authoritative. For runtime-only installation use `uv sync --frozen --no-dev`; add `--extra payments`, `--extra sendgrid` only for the chosen provider. All providers are installed in CI to catch optional integration import/dependency problems. Installing a provider does not enable money operations.
+
+A pip alternative is `python -m pip install --require-hashes -r requirements-dev.txt` in a Python 3.13 virtual environment, run from `backend`. `requirements.txt` contains core runtime dependencies; `requirements-providers.txt` adds all provider extras; `requirements-dev.txt` includes all providers, tests and build/audit tools. These files are generated from the same lock, not independently maintained. See [baseline](docs/baseline.md) for exporting and packaging.
 
 ### Frontend Setup
 
+In a second shell from the repository root:
+
 ```bash
-# 1. Navigate to frontend directory
 cd frontend
-
-# 2. Install dependencies
-npm install
-
-# 3. Create environment file
-# Create .env.local and add your Clerk publishable key:
-# VITE_CLERK_PUBLISHABLE_KEY=pk_test_...
-# VITE_API_BASE_URL=http://localhost:8000
-
-# 4. Start the development server
+npm install --global npm@12.2.0
+npm ci
+cp .env.example .env.local
+# Set VITE_CLERK_PUBLISHABLE_KEY to your TEST instance's publishable key.
 npm run dev
 ```
 
-Frontend is now running at `http://localhost:5173`
-
----
+The frontend runs at `http://localhost:5173`. Use **`VITE_API_URL=http://localhost:8000`**, with no `/api/v1` suffix. `VITE_WS_URL=ws://localhost:8000` is optional; it otherwise derives from the API origin. The old `VITE_API_BASE_URL` name is rejected. Missing or invalid URL/key configuration fails at build and browser startup instead of sending requests to `undefined`.
 
 ## 🔧 Environment Variables
 
-Create a `.env` file in the `backend/` directory using `.env.example` as a template:
+The canonical templates are [backend/.env.example](backend/.env.example) and [frontend/.env.example](frontend/.env.example). Keep secrets out of `VITE_*`; everything with that prefix is public in the browser bundle.
 
-```env
-# ─── Database ────────────────────────────────────────────────
-DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
-
-# ─── App Settings ────────────────────────────────────────────
-APP_NAME=PaySure
-APP_ENV=development
-DEBUG=True
-SECRET_KEY=your_secret_key_here
-
-# ─── JWT Settings ────────────────────────────────────────────
-JWT_ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=60
-
-# ─── Clerk (Authentication) ──────────────────────────────────
-CLERK_SECRET_KEY=your_clerk_secret_key_here
-CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key_here
-
-# ─── Razorpay (Payments) ─────────────────────────────────────
-RAZORPAY_KEY_ID=your_razorpay_test_key_id
-RAZORPAY_KEY_SECRET=your_razorpay_test_key_secret
-RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
-
-# ─── Email (optional — defaults to no-op) ────────────────────
-EMAIL_PROVIDER=           # "sendgrid" | "resend" | "" (disabled)
-EMAIL_FROM=noreply@paysure.app
-SENDGRID_API_KEY=
-RESEND_API_KEY=
-
-# ─── CORS ────────────────────────────────────────────────────
-ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
-FRONTEND_URL=http://localhost:5173
-```
-
-> **Note:** If `RAZORPAY_KEY_ID` is not set, the backend falls back to mock order creation for local development — no real payments needed.
-
----
+- Backend `DATABASE_URL` defaults in the example to the local Compose database. `SECRET_KEY` remains required by legacy application configuration but does not sign Clerk tokens.
+- Clerk requires `CLERK_ISSUER`, fixed `CLERK_JWKS_URL`, `CLERK_AUTHORIZED_PARTIES` and, when applicable, `CLERK_AUDIENCE`. Match the frontend origin and Clerk tenant. See [authentication contract](docs/milestone-1-security.md).
+- `ALLOWED_ORIGINS` and `FRONTEND_URL` must match the frontend origin. `OPENAPI_ENABLED=false` hides schema/docs; debug remains off.
+- `EMAIL_PROVIDER` is empty by default. Set the chosen provider and its API key only after installing its extra.
+- Leave `LIVE_MONEY_ENABLED=false`, `PAYMENT_OPERATING_MODEL_APPROVED=false`, approval reference and Razorpay keys empty. There is no mock fallback or public deposit endpoint. [Partner decisions remain unapproved](docs/payment-operating-model.md).
 
 ## 🧪 Running Tests
 
+Tests require an **empty local PostgreSQL test database**. They apply Alembic migrations, then isolate each business test in an outer transaction. They never create financial schemas with `create_all` or silently install compatibility packages.
+
 ```bash
 cd backend
-
-# Run all tests
-pytest
-
-# Run with verbose output
-pytest -v
-
-# Run a specific test file
-pytest tests/test_invoices.py -v
-
-# Run with coverage (requires pytest-cov)
-pytest --cov=app tests/
+export TEST_DATABASE_URL=postgresql://paysure:paysure@127.0.0.1:5432/paysure_test
+uv run --frozen --all-extras --group dev pytest -q -m migration
+uv run --frozen --all-extras --group dev pytest -q -m 'not migration and not application_defect'
+uv run --frozen --all-extras --group dev pytest -q -rx -m application_defect
 ```
 
-**Test Coverage:**
+The final command runs the repaired conservation contracts separately. Their expected-failure allowances were removed; every assertion is now required to pass. Infrastructure and application failures remain separate CI jobs. Existing legacy business tests, signed-token security tests, bcrypt compatibility vectors and migrated-schema dashboard queries run with the same declared dependencies.
 
-| Test File | What It Tests |
-|-----------|--------------|
-| `test_auth.py` | Registration, login, JWT validation |
-| `test_invoices.py` | Invoice CRUD + state transitions |
-| `test_milestones.py` | Milestone lifecycle + state machine |
-| `test_escrow.py` | Escrow creation, funding, release |
-| `test_payments.py` | Payment order, verification |
-| `test_disputes.py` | Dispute raise, review, resolve |
-| `test_users.py` | Profile updates, role management |
-| `test_health.py` | Server health check endpoint |
+```bash
+cd frontend # from repository root
+npm test
+npm run lint
+npm run build
+npm audit --audit-level=low
+```
+
+Run `uv run --frozen --all-extras --group dev pip-audit --local` from `backend`. CI checks migration/data preservation, backend tests, packaging, frontend build/lint/configuration and all dependency groups. See [baseline and known defects](docs/baseline.md).
 
 ---
 
@@ -533,8 +478,8 @@ pytest --cov=app tests/
 
 | Role | Capabilities |
 |------|-------------|
-| **Freelancer** | Create invoices · Define milestones · Apply to funded projects · Submit work · Receive payments to wallet |
-| **Client** | Fund invoices from wallet · Accept/reject freelancer applications · Approve/reject/dispute milestones · Terminate projects |
+| **Freelancer** | Create invoices · Define milestones · Apply to funded projects · Submit work · Earn entitlement; request partner-backed settlement |
+| **Client** | Fund invoices through verified checkout · Accept/reject freelancer applications · Approve/reject/dispute milestones · Propose mutually accepted exits |
 | **Admin** | Full platform visibility · Resolve disputes · View all users, invoices, transactions · Access activity logs |
 
 > **Role Assignment:** On first login via Clerk, users are prompted to choose their role during onboarding. **Roles are permanently locked after onboarding** and cannot be changed.
@@ -585,3 +530,15 @@ pytest --cov=app tests/
 Built with ❤️ at Bennett University
 
 </div>
+
+## Implementation and release status
+
+The security and financial hardening work is recorded in `docs/milestone-1-security.md`, `docs/baseline.md`, and the milestone 3–10 documents. `docs/release-evidence-mapping.md` maps all original 35 findings and 78 checks. `docs/release-checklist.md` is the release authority: **local passing tests do not approve live money**.
+
+Run the durable worker separately with `python -m app.commands.worker`. GET requests never settle milestones. Optional automatic approval requires both parties' versioned policy acceptance and a client in-app acknowledgement before its 24-hour clock starts. Missing email configuration holds visible outbox work; it does not print messages as a successful delivery. SendGrid signed event intake is `/webhooks/sendgrid`; configure its fixed verification key.
+
+Financial commands use the paise journal. Existing unexplained wallet/escrow values are quarantined. Internal earned/refund entitlements do not confirm bank credit. Provider transfers require the approved Route model, a verified beneficiary, MFA and holds. Reusable wallet funding stays off unless separately approved.
+
+Production reference deployment and recovery instructions are in `docs/milestone-10-operations.md` and `infra/deploy/`. `OPENAPI_ENABLED` controls docs/schema visibility separately from debug. `/ready` checks DB schema and the runtime role; it does not certify partner/legal readiness. Production also requires the persisted incident money gate, whose missing state is disabled.
+
+The complete backend suite requires PostgreSQL 18 client tools (`pg_dump` and `pg_restore`) for its mandatory encrypted restore test. Set `PG_BIN` to their directory when outside PATH. Run `PG_BIN=/usr/lib/postgresql/18/bin uv run --project backend --frozen --all-extras --group dev pytest backend`. Tests use only a local `paysure_test*` database and create isolated temporary databases. Use `frontend/tests/browser/vite.config.js` and `backend/tests/browser_server.py` only for the isolated browser journey documented in CI; they are not authentication fallbacks in production.

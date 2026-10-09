@@ -13,7 +13,10 @@ import app.models  # noqa: F401
 config = context.config
 
 # Override sqlalchemy.url with value from our .env file
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+config.set_main_option(
+    "sqlalchemy.url",
+    config.attributes.get("database_url", settings.DATABASE_URL).replace("%", "%%"),
+)
 
 # Sets up Python logging from alembic.ini config
 if config.config_file_name is not None:
@@ -32,6 +35,7 @@ def run_migrations_offline() -> None:
     context.configure(
         url=url,
         target_metadata=target_metadata,
+        compare_server_default=True,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -54,6 +58,7 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
+            compare_server_default=True,
         )
         with context.begin_transaction():
             context.run_migrations()

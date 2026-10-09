@@ -1,14 +1,26 @@
+from app.core.policy import get_actor
 import uuid
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas.milestone import MilestoneCreate, MilestoneUpdate, MilestoneResponse, MilestoneSubmit
+from app.schemas.milestone import (
+    MilestoneCreate,
+    MilestoneUpdate,
+    MilestoneResponse,
+    MilestoneSubmit,
+)
 from app.services.milestone_service import (
-    create_milestone, get_milestone_by_id, get_milestones_for_invoice,
-    update_milestone, submit_milestone, approve_milestone, dispute_milestone,
-    reject_milestone, check_and_apply_auto_approval,
+    create_milestone,
+    get_milestone_by_id,
+    get_milestones_for_invoice,
+    update_milestone,
+    submit_milestone,
+    approve_milestone,
+    dispute_milestone,
+    reject_milestone,
+    check_and_apply_auto_approval,
 )
 from app.services.escrow_service import release_milestone_payment
 from app.core.security import get_current_user
@@ -17,18 +29,17 @@ from app.utils.response import success_response
 router = APIRouter(prefix="/milestones", tags=["Milestones"])
 
 
-class RejectBody(BaseModel):
-    feedback: str | None = None
+from app.schemas.milestone import RejectBody, DisputeBody
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_new_milestone(
     data: MilestoneCreate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Freelancer adds a milestone to an invoice."""
-    milestone = create_milestone(db, data)
+    milestone = create_milestone(db, data, actor=actor)
     return success_response(
         data=MilestoneResponse.model_validate(milestone),
         message="Milestone created successfully",
@@ -39,21 +50,23 @@ def create_new_milestone(
 def list_milestones(
     invoice_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Returns all milestones for a given invoice in order."""
-    milestones = get_milestones_for_invoice(db, invoice_id)
-    return success_response(data=[MilestoneResponse.model_validate(m) for m in milestones])
+    milestones = get_milestones_for_invoice(db, invoice_id, actor=actor)
+    return success_response(
+        data=[MilestoneResponse.model_validate(m) for m in milestones]
+    )
 
 
 @router.get("/{milestone_id}")
 def get_single_milestone(
     milestone_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Returns a single milestone by ID."""
-    milestone = get_milestone_by_id(db, milestone_id)
+    milestone = get_milestone_by_id(db, milestone_id, actor=actor)
     return success_response(data=MilestoneResponse.model_validate(milestone))
 
 
@@ -62,10 +75,10 @@ def update_existing_milestone(
     milestone_id: uuid.UUID,
     data: MilestoneUpdate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Updates milestone details — only in pending/in_progress state."""
-    milestone = update_milestone(db, milestone_id, data)
+    milestone = update_milestone(db, milestone_id, data, actor=actor)
     return success_response(
         data=MilestoneResponse.model_validate(milestone),
         message="Milestone updated",
@@ -77,12 +90,10 @@ def submit_work(
     milestone_id: uuid.UUID,
     data: MilestoneSubmit = MilestoneSubmit(),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Freelancer marks milestone work as submitted — IN_PROGRESS → SUBMITTED."""
-    milestone = submit_milestone(
-        db, milestone_id, freelancer_id=current_user.id, notes=data.notes
-    )
+    milestone = submit_milestone(db, milestone_id, actor=actor, notes=data.notes)
     return success_response(
         data=MilestoneResponse.model_validate(milestone),
         message="Milestone submitted for review",
@@ -93,10 +104,10 @@ def submit_work(
 def approve_work(
     milestone_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Client approves submitted milestone — SUBMITTED → APPROVED."""
-    milestone = approve_milestone(db, milestone_id, client_id=current_user.id)
+    milestone = approve_milestone(db, milestone_id, actor=actor)
     return success_response(
         data=MilestoneResponse.model_validate(milestone),
         message="Milestone approved",
@@ -106,11 +117,14 @@ def approve_work(
 @router.post("/{milestone_id}/dispute")
 def dispute_work(
     milestone_id: uuid.UUID,
+    data: DisputeBody = DisputeBody(),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Client raises a dispute on submitted work — SUBMITTED → DISPUTED."""
-    milestone = dispute_milestone(db, milestone_id, client_id=current_user.id)
+    milestone = dispute_milestone(
+        db, milestone_id, actor=actor, reason=data.reason, description=data.description
+    )
     return success_response(
         data=MilestoneResponse.model_validate(milestone),
         message="Dispute raised — admin will review",
@@ -122,12 +136,10 @@ def reject_work(
     milestone_id: uuid.UUID,
     data: RejectBody = RejectBody(),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Client rejects submitted milestone — SUBMITTED → IN_PROGRESS (rework)."""
-    milestone = reject_milestone(
-        db, milestone_id, client_id=current_user.id, feedback=data.feedback
-    )
+    milestone = reject_milestone(db, milestone_id, actor=actor, feedback=data.feedback)
     return success_response(
         data=MilestoneResponse.model_validate(milestone),
         message="Milestone rejected — freelancer must resubmit",
@@ -138,22 +150,14 @@ def reject_work(
 def release_payment(
     milestone_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """
     Approve + release payment for milestone in one step.
     SUBMITTED → APPROVED → RELEASED with escrow payment.
     """
-    # Approve first if still submitted
-    milestone = get_milestone_by_id(db, milestone_id)
-    from app.models.milestone import MilestoneStatus
-    if milestone.status == MilestoneStatus.submitted:
-        milestone = approve_milestone(db, milestone_id, client_id=current_user.id)
-
-    # Then release
-    escrow = release_milestone_payment(db, milestone_id)
-    milestone = get_milestone_by_id(db, milestone_id)
+    release_milestone_payment(db, milestone_id, actor=actor)
+    milestone = get_milestone_by_id(db, milestone_id, actor=actor)
     return success_response(
-        data=MilestoneResponse.model_validate(milestone),
-        message="Payment released to freelancer",
+        data=MilestoneResponse.model_validate(milestone), message="Payment released"
     )

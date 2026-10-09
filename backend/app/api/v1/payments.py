@@ -1,3 +1,4 @@
+from app.core.policy import get_actor
 import uuid
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
@@ -5,7 +6,9 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.schemas.payment import PaymentOrderCreate, PaymentVerify, PaymentResponse
 from app.services.payment_service import (
-    create_payment_order, verify_payment, get_payments_for_escrow,
+    create_payment_order,
+    verify_payment,
+    get_payments_for_escrow,
     get_wallet_summary,
 )
 from app.core.security import get_current_user
@@ -18,17 +21,19 @@ router = APIRouter(prefix="/payments", tags=["Payments"])
 @router.get("/summary")
 def wallet_summary(
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """
     Returns wallet summary for the current user based on their role.
     Client: total deposited, locked, released, refunded.
     Freelancer: total earned, in escrow, released.
     """
-    summary = get_wallet_summary(db, current_user.id)
+    summary = get_wallet_summary(db, actor.user_id, actor=actor)
     # Serialize transactions
     txns = summary.pop("transactions", [])
-    summary["transactions"] = [PaymentResponse.model_validate(t).model_dump() for t in txns]
+    summary["transactions"] = [
+        PaymentResponse.model_validate(t).model_dump() for t in txns
+    ]
     return success_response(data=summary)
 
 
@@ -38,14 +43,14 @@ def initiate_payment(
     request: Request,
     data: PaymentOrderCreate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """
     Client initiates payment for an invoice.
     Creates a Razorpay order and returns order details to the frontend.
     Rate limited to 10 requests/minute.
     """
-    order = create_payment_order(db, data, client_id=current_user.id)
+    order = create_payment_order(db, data, actor=actor)
     return success_response(
         data=order,
         message="Payment order created — complete payment on frontend",
@@ -58,14 +63,14 @@ def confirm_payment(
     request: Request,
     data: PaymentVerify,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """
     Frontend sends Razorpay callback data here for verification.
     On success, escrow is funded and project activates.
     Rate limited to 10 requests/minute.
     """
-    payment = verify_payment(db, data)
+    payment = verify_payment(db, data, actor=actor)
     return success_response(
         data=PaymentResponse.model_validate(payment),
         message="Payment verified — escrow funded successfully",
@@ -76,8 +81,8 @@ def confirm_payment(
 def get_payment_history(
     escrow_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Returns full payment history for an escrow — audit trail."""
-    payments = get_payments_for_escrow(db, escrow_id)
-    return success_response(data=[PaymentResponse.model_validate(p) for p in payments])
+    payments = get_payments_for_escrow(db, escrow_id, actor=actor)
+    return success_response(data=[PaymentResponse.model_validate(p) for p in payments])

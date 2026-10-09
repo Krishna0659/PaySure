@@ -1,10 +1,11 @@
+import { API_ORIGIN } from '@/lib/config';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@clerk/react';
 import { RefreshCw } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
 import MinimalistDock from '../components/ui/minimal-dock';
 import UserAvatarDropdown from '../components/ui/UserAvatarDropdown';
-import { useUserContext } from '../context/UserContext';
+import { useUserContext } from '../context/user-context';
 import { FadeUp, DashboardSkeleton } from '../features/dashboard/components/DashboardShared';
 import ClientPanel from '../features/dashboard/components/ClientPanel';
 import FreelancerPanel from '../features/dashboard/components/FreelancerPanel';
@@ -25,7 +26,7 @@ export default function DashboardPage() {
     const fetchDashboard = async () => {
       try {
         const token = await getToken();
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/users/me/dashboard`, {
+        const res = await fetch(`${API_ORIGIN}/api/v1/users/me/dashboard`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {
@@ -34,7 +35,7 @@ export default function DashboardPage() {
         } else {
           if (isMounted) setError("Failed to fetch dashboard data");
         }
-      } catch (err) {
+      } catch {
         if (isMounted) setError("Network error fetching dashboard");
       } finally {
         if (isMounted) setLoading(false);

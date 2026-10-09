@@ -1,0 +1,64 @@
+{
+  "date": "2026-10-07",
+  "scope": [
+    "F13",
+    "F21",
+    "F33 configuration",
+    "F35"
+  ],
+  "runtimes": {
+    "python": "3.13.11",
+    "uv": "0.12.23",
+    "postgresql": "18.4",
+    "node": "24.19.0",
+    "npm": "12.2.0"
+  },
+  "backend_tests": {
+    "total": 183,
+    "passed": 181,
+    "expected_failures": 2,
+    "errors": 0,
+    "failures": 0,
+    "migration_tests": 6,
+    "known_defects": [
+      "F09 release exceeds funded escrow",
+      "F09 negative refund"
+    ]
+  },
+  "frontend": {
+    "config_tests_passed": 3,
+    "npm_ci": "PASS",
+    "npm_dependency_tree": "PASS",
+    "lint": "PASS (zero errors/warnings)",
+    "production_build": "PASS (large bundle warning)"
+  },
+  "dependencies": {
+    "python_vulnerabilities": 0,
+    "npm_vulnerabilities": 0,
+    "residual_advisory_exceptions": [],
+    "pip_audit_skipped": [
+      "local paysure-backend distribution is not published on PyPI"
+    ]
+  },
+  "installation": {
+    "core_only_hashed_requirements": "PASS",
+    "wheel_installation": "PASS",
+    "installed_http_startup": "PASS",
+    "migrated_model_queries": "PASS",
+    "wheel_and_sdist_build": "PASS",
+    "prior_migration_files_unchanged": 8,
+    "requirements_export_reproducibility": "PASS",
+    "package_contents": "PASS: application modules, README metadata, no .env in archives"
+  },
+  "unverified": [
+    "GitHub-hosted CI execution",
+    "Docker Compose startup (plugin unavailable on host)",
+    "real Clerk tenant/MFA configuration",
+    "external payment/email provider integration"
+  ],
+  "launch_status": "BLOCKED: money remains disabled; remaining audit findings and partner operating model are not resolved",
+  "lockfiles": {
+    "backend/uv.lock": "9f2378f1f0323fc5ae101d4d445622b8959894874218b77931cf797f3625f073",
+    "frontend/package-lock.json": "21bd4158ab6b32c77e6b8afdcb6f6866162dd947791f6ad9de8cb2ac9ab84f78"
+  }
+}

@@ -1,0 +1,2915 @@
+{
+  "date": "2026-10-08",
+  "baseline_commit": "49f5f285c004ae7d85659c089146eaf5ff135c12",
+  "verdict": "NO REAL MONEY LAUNCH",
+  "backend_tests": [
+    {
+      "name": "test_release_cannot_exceed_funded_escrow",
+      "class": "tests.contracts.test_known_money_defects",
+      "seconds": 0.075,
+      "status": "PASS"
+    },
+    {
+      "name": "test_arbitrary_negative_refund_is_no_longer_an_entry_point",
+      "class": "tests.contracts.test_known_money_defects",
+      "seconds": 0.01,
+      "status": "PASS"
+    },
+    {
+      "name": "test_authenticated_user_can_fetch_profile",
+      "class": "tests.test_auth.TestGetProfile",
+      "seconds": 0.209,
+      "status": "PASS"
+    },
+    {
+      "name": "test_profile_never_returns_password",
+      "class": "tests.test_auth.TestGetProfile",
+      "seconds": 0.041,
+      "status": "PASS"
+    },
+    {
+      "name": "test_profile_contains_expected_fields",
+      "class": "tests.test_auth.TestGetProfile",
+      "seconds": 0.041,
+      "status": "PASS"
+    },
+    {
+      "name": "test_unauthenticated_request_rejected",
+      "class": "tests.test_auth.TestGetProfile",
+      "seconds": 0.005,
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_user_profile",
+      "class": "tests.test_auth.TestGetProfile",
+      "seconds": 0.035,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_profile",
+      "class": "tests.test_auth.TestGetProfile",
+      "seconds": 0.035,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_endpoint_rejects_freelancer",
+      "class": "tests.test_auth.TestRoleBasedAccessControl",
+      "seconds": 0.051,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_endpoint_rejects_client",
+      "class": "tests.test_auth.TestRoleBasedAccessControl",
+      "seconds": 0.038,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_endpoint_allows_admin",
+      "class": "tests.test_auth.TestRoleBasedAccessControl",
+      "seconds": 0.046,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_users_list_rejects_freelancer",
+      "class": "tests.test_auth.TestRoleBasedAccessControl",
+      "seconds": 0.037,
+      "status": "PASS"
+    },
+    {
+      "name": "test_user_can_update_name",
+      "class": "tests.test_auth.TestProfileUpdate",
+      "seconds": 0.045,
+      "status": "PASS"
+    },
+    {
+      "name": "test_user_cannot_set_is_active_false",
+      "class": "tests.test_auth.TestProfileUpdate",
+      "seconds": 0.038,
+      "status": "PASS"
+    },
+    {
+      "name": "test_name_max_length_enforced",
+      "class": "tests.test_auth.TestProfileUpdate",
+      "seconds": 0.035,
+      "status": "PASS"
+    },
+    {
+      "name": "test_invoices_require_auth",
+      "class": "tests.test_auth.TestProtectedRouteAccess",
+      "seconds": 0.02,
+      "status": "PASS"
+    },
+    {
+      "name": "test_wallet_requires_auth",
+      "class": "tests.test_auth.TestProtectedRouteAccess",
+      "seconds": 0.008,
+      "status": "PASS"
+    },
+    {
+      "name": "test_payments_require_auth",
+      "class": "tests.test_auth.TestProtectedRouteAccess",
+      "seconds": 0.007,
+      "status": "PASS"
+    },
+    {
+      "name": "test_health_check_is_public",
+      "class": "tests.test_auth.TestProtectedRouteAccess",
+      "seconds": 0.004,
+      "status": "PASS"
+    },
+    {
+      "name": "test_raise_dispute_success",
+      "class": "tests.test_disputes.TestRaiseDispute",
+      "seconds": 0.115,
+      "status": "PASS"
+    },
+    {
+      "name": "test_dispute_response_has_correct_fields",
+      "class": "tests.test_disputes.TestRaiseDispute",
+      "seconds": 0.095,
+      "status": "PASS"
+    },
+    {
+      "name": "test_freelancer_cannot_raise_dispute",
+      "class": "tests.test_disputes.TestRaiseDispute",
+      "seconds": 0.081,
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_can_list_own_disputes",
+      "class": "tests.test_disputes.TestListDisputes",
+      "seconds": 0.103,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_can_list_all_disputes",
+      "class": "tests.test_disputes.TestListDisputes",
+      "seconds": 0.083,
+      "status": "PASS"
+    },
+    {
+      "name": "test_non_admin_cannot_list_all_disputes",
+      "class": "tests.test_disputes.TestListDisputes",
+      "seconds": 0.012,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_resolves_in_freelancer_favor",
+      "class": "tests.test_disputes.TestResolveDispute",
+      "seconds": 0.118,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_resolves_in_client_favor",
+      "class": "tests.test_disputes.TestResolveDispute",
+      "seconds": 0.088,
+      "status": "PASS"
+    },
+    {
+      "name": "test_non_admin_cannot_resolve_dispute",
+      "class": "tests.test_disputes.TestResolveDispute",
+      "seconds": 0.087,
+      "status": "PASS"
+    },
+    {
+      "name": "test_get_escrow_after_funding",
+      "class": "tests.test_escrow.TestGetEscrow",
+      "seconds": 0.052,
+      "status": "PASS"
+    },
+    {
+      "name": "test_get_escrow_without_auth_fails",
+      "class": "tests.test_escrow.TestGetEscrow",
+      "seconds": 0.073,
+      "status": "PASS"
+    },
+    {
+      "name": "test_release_approved_milestone",
+      "class": "tests.test_escrow.TestReleasePayment",
+      "seconds": 0.118,
+      "status": "PASS"
+    },
+    {
+      "name": "test_cannot_release_unapproved_milestone",
+      "class": "tests.test_escrow.TestReleasePayment",
+      "seconds": 0.073,
+      "status": "PASS"
+    },
+    {
+      "name": "test_full_release_completes_invoice",
+      "class": "tests.test_escrow.TestReleasePayment",
+      "seconds": 0.162,
+      "status": "PASS"
+    },
+    {
+      "name": "test_next_milestone_activates_after_release",
+      "class": "tests.test_escrow.TestReleasePayment",
+      "seconds": 0.099,
+      "status": "PASS"
+    },
+    {
+      "name": "test_health_returns_200",
+      "class": "tests.test_health.TestHealthCheck",
+      "seconds": 0.005,
+      "status": "PASS"
+    },
+    {
+      "name": "test_health_response_structure",
+      "class": "tests.test_health.TestHealthCheck",
+      "seconds": 0.004,
+      "status": "PASS"
+    },
+    {
+      "name": "test_docs_hidden_when_debug_false",
+      "class": "tests.test_health.TestHealthCheck",
+      "seconds": 0.004,
+      "status": "PASS"
+    },
+    {
+      "name": "test_openapi_hidden_by_default",
+      "class": "tests.test_health.TestHealthCheck",
+      "seconds": 0.006,
+      "status": "PASS"
+    },
+    {
+      "name": "test_unknown_route_returns_404",
+      "class": "tests.test_health.TestHealthCheck",
+      "seconds": 0.005,
+      "status": "PASS"
+    },
+    {
+      "name": "test_create_invoice_success",
+      "class": "tests.test_invoices.TestCreateInvoice",
+      "seconds": 0.017,
+      "status": "PASS"
+    },
+    {
+      "name": "test_create_invoice_without_auth_fails",
+      "class": "tests.test_invoices.TestCreateInvoice",
+      "seconds": 0.009,
+      "status": "PASS"
+    },
+    {
+      "name": "test_create_invoice_zero_amount_fails",
+      "class": "tests.test_invoices.TestCreateInvoice",
+      "seconds": 0.009,
+      "status": "PASS"
+    },
+    {
+      "name": "test_create_invoice_negative_amount_fails",
+      "class": "tests.test_invoices.TestCreateInvoice",
+      "seconds": 0.013,
+      "status": "PASS"
+    },
+    {
+      "name": "test_invoice_number_auto_generated",
+      "class": "tests.test_invoices.TestCreateInvoice",
+      "seconds": 0.013,
+      "status": "PASS"
+    },
+    {
+      "name": "test_get_invoice_by_id",
+      "class": "tests.test_invoices.TestGetInvoice",
+      "seconds": 0.019,
+      "status": "PASS"
+    },
+    {
+      "name": "test_get_nonexistent_invoice_returns_404",
+      "class": "tests.test_invoices.TestGetInvoice",
+      "seconds": 0.012,
+      "status": "PASS"
+    },
+    {
+      "name": "test_send_invoice_transitions_to_sent",
+      "class": "tests.test_invoices.TestInvoiceStateTransitions",
+      "seconds": 0.023,
+      "status": "PASS"
+    },
+    {
+      "name": "test_cannot_send_already_sent_invoice",
+      "class": "tests.test_invoices.TestInvoiceStateTransitions",
+      "seconds": 0.03,
+      "status": "PASS"
+    },
+    {
+      "name": "test_cancel_draft_invoice",
+      "class": "tests.test_invoices.TestInvoiceStateTransitions",
+      "seconds": 0.03,
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_cannot_send_invoice",
+      "class": "tests.test_invoices.TestInvoiceStateTransitions",
+      "seconds": 0.021,
+      "status": "PASS"
+    },
+    {
+      "name": "test_empty_postgresql_migrations_match_models",
+      "class": "tests.test_migrations",
+      "seconds": 0.244,
+      "status": "PASS"
+    },
+    {
+      "name": "test_upgrade_preserves_funded_project_and_all_old_columns",
+      "class": "tests.test_migrations",
+      "seconds": 0.318,
+      "status": "PASS"
+    },
+    {
+      "name": "test_duplicate_applications_block_upgrade_without_data_loss",
+      "class": "tests.test_migrations",
+      "seconds": 0.173,
+      "status": "PASS"
+    },
+    {
+      "name": "test_missing_application_constraint_is_added_after_clean_preflight",
+      "class": "tests.test_migrations",
+      "seconds": 0.293,
+      "status": "PASS"
+    },
+    {
+      "name": "test_dashboard_http_runs_on_migrated_schema",
+      "class": "tests.test_migrations",
+      "seconds": 0.025,
+      "status": "PASS"
+    },
+    {
+      "name": "test_preexisting_submission_notes_are_preserved",
+      "class": "tests.test_migrations",
+      "seconds": 0.393,
+      "status": "PASS"
+    },
+    {
+      "name": "test_two_processes_receive_persisted_chat",
+      "class": "tests.test_milestone10_multiprocess_chat",
+      "seconds": 0.619,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_rejects_unsafe_configuration[change0]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_rejects_unsafe_configuration[change1]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_rejects_unsafe_configuration[change2]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_rejects_unsafe_configuration[change3]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_rejects_unsafe_configuration[change4]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_rejects_unsafe_configuration[change5]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_rejects_unsafe_configuration[change6]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_rejects_unsafe_configuration[change7]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_rejects_unsafe_configuration[change8]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_rejects_unsafe_configuration[change9]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_production_investigation_mode_and_explicit_openapi",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.068,
+      "status": "PASS"
+    },
+    {
+      "name": "test_shared_quota_across_instances_and_dependency_outage",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.237,
+      "status": "PASS"
+    },
+    {
+      "name": "test_kill_switch_is_audited_and_blocks_business_not_reading",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.042,
+      "status": "PASS"
+    },
+    {
+      "name": "test_signed_email_delivered_bounce_replay_and_tamper",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.013,
+      "status": "PASS"
+    },
+    {
+      "name": "test_dispute_release_serialization[0]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.261,
+      "status": "PASS"
+    },
+    {
+      "name": "test_dispute_release_serialization[1]",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.267,
+      "status": "PASS"
+    },
+    {
+      "name": "test_process_death_rolls_back_postings_and_job_lease_recovers",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.798,
+      "status": "PASS"
+    },
+    {
+      "name": "test_representative_concurrent_journal_load",
+      "class": "tests.test_milestone10_operations",
+      "seconds": 0.46,
+      "status": "PASS"
+    },
+    {
+      "name": "test_truncated_archive_fails_before_restore",
+      "class": "tests.test_milestone10_recovery",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_encrypted_restore_integrity_and_safe_resume",
+      "class": "tests.test_milestone10_recovery",
+      "seconds": 0.528,
+      "status": "PASS"
+    },
+    {
+      "name": "test_configured_authentication_works",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.042,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T02_unsigned_tokens_fail[test_token_admin]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.008,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T02_unsigned_tokens_fail[test_token_client]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.004,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T02_unsigned_tokens_fail[this.is.fake]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.007,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T02_unsigned_tokens_fail[eyJhbGciOiJub25lIn0.eyJzdWIiOiJhZG1pbiJ9.]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.008,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T56_missing_required_claims_fail[sub]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.03,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T56_missing_required_claims_fail[iss]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.036,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T56_missing_required_claims_fail[exp]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.03,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T56_missing_required_claims_fail[nbf]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.033,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T56_missing_required_claims_fail[iat]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.03,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T56_missing_required_claims_fail[sid]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.035,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T56_missing_required_claims_fail[v]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.032,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T56_missing_required_claims_fail[azp]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.034,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_invalid_claims_rejected[changes0]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.04,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_invalid_claims_rejected[changes1]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.032,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_invalid_claims_rejected[changes2]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.032,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_invalid_claims_rejected[changes3]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.039,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_invalid_claims_rejected[changes4]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.03,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_invalid_claims_rejected[changes5]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.03,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_invalid_claims_rejected[changes6]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.041,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_invalid_claims_rejected[changes7]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.03,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_invalid_claims_rejected[changes8]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.029,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_invalid_claims_rejected[changes9]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.034,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T63_wrong_algorithm_and_signature_fail",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.054,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T55_attacker_issuer_never_selects_jwks",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.034,
+      "status": "PASS"
+    },
+    {
+      "name": "test_expected_audience_required_when_configured",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.117,
+      "status": "PASS"
+    },
+    {
+      "name": "test_missing_trust_config_fails_closed",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.03,
+      "status": "PASS"
+    },
+    {
+      "name": "test_key_rotation_refresh_cooldown_and_no_stale_trust",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.071,
+      "status": "PASS"
+    },
+    {
+      "name": "test_jwks_transport_rejects_redirects_and_oversized_response",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_email_does_not_link_identity[True]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.042,
+      "status": "PASS"
+    },
+    {
+      "name": "test_email_does_not_link_identity[False]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.041,
+      "status": "PASS"
+    },
+    {
+      "name": "test_disabled_http_account_cannot_mutate_metadata",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.045,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T48_disabled_websocket_user_rejected",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.046,
+      "status": "PASS"
+    },
+    {
+      "name": "test_websocket_rechecks_disabled_account_after_connect",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.048,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T03_T04_T05_protected_profile_fields_rejected[body0]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.036,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T03_T04_T05_protected_profile_fields_rejected[body1]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.035,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T03_T04_T05_protected_profile_fields_rejected[body2]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.034,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T03_T04_T05_protected_profile_fields_rejected[body3]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.038,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T03_T04_T05_protected_profile_fields_rejected[body4]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.038,
+      "status": "PASS"
+    },
+    {
+      "name": "test_onboarding_completed_once_by_server[client]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.072,
+      "status": "PASS"
+    },
+    {
+      "name": "test_onboarding_completed_once_by_server[freelancer]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.075,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T03_admin_onboarding_and_completion_input_rejected[body0]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.041,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T03_admin_onboarding_and_completion_input_rejected[body1]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.04,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_requires_recent_second_factor[None]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.04,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_requires_recent_second_factor[fva1]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.035,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_requires_recent_second_factor[fva2]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.036,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_requires_recent_second_factor[fva3]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.035,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_requires_recent_second_factor[fva4]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.038,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_requires_recent_second_factor[fva5]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.034,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_requires_recent_second_factor[mfa]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.041,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T59_privileged_auth",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.112,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_bootstrap_controlled_and_atomic",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.012,
+      "status": "PASS"
+    },
+    {
+      "name": "test_bootstrap_cannot_override_disabled_account",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.005,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T06_synthetic_deposit_removed",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.04,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T40_money_default_off_without_writes",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.11,
+      "status": "PASS"
+    },
+    {
+      "name": "test_each_money_operation_requires_switch_and_approval[capture]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_each_money_operation_requires_switch_and_approval[release]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_each_money_operation_requires_switch_and_approval[refund]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_each_money_operation_requires_switch_and_approval[payout]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_all_existing_service_money_paths_fail_before_mutation",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.014,
+      "status": "PASS"
+    },
+    {
+      "name": "test_auto_approval_no_state_change_while_money_disabled",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.007,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T40_missing_provider_never_creates_mock[missing_config]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.041,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T40_missing_provider_never_creates_mock[missing_sdk]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.045,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T40_missing_provider_never_creates_mock[sdk_error]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.045,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T40_fake_capture_fails_without_funding[signature]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.082,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T40_fake_capture_fails_without_funding[legacy_mock]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.092,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T40_fake_capture_fails_without_funding[not_captured]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.089,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T40_fake_capture_fails_without_funding[wrong_amount]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.093,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T40_fake_capture_fails_without_funding[wrong_currency]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.093,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T40_fake_capture_fails_without_funding[wrong_order]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.084,
+      "status": "PASS"
+    },
+    {
+      "name": "test_legitimate_provider_capture_and_idempotent_callback",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.151,
+      "status": "PASS"
+    },
+    {
+      "name": "test_checkout_is_bound_to_owner_and_order",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.118,
+      "status": "PASS"
+    },
+    {
+      "name": "test_signed_webhook_cannot_capture_when_money_disabled",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.059,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_account_change_requires_mfa_and_records_actor",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.119,
+      "status": "PASS"
+    },
+    {
+      "name": "test_bootstrap_unique_event_rolls_back_role_change",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.012,
+      "status": "PASS"
+    },
+    {
+      "name": "test_money_switch_cannot_partially_resolve_or_terminate",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.013,
+      "status": "PASS"
+    },
+    {
+      "name": "test_future_payout_has_no_public_route_and_gate_defaults_off",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.036,
+      "status": "PASS"
+    },
+    {
+      "name": "test_jwks_shape_and_size_limits[keys0]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_jwks_shape_and_size_limits[keys1]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_jwks_shape_and_size_limits[keys2]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_disabled_connected_user_cannot_receive_broadcast",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.089,
+      "status": "PASS"
+    },
+    {
+      "name": "test_non_ascii_forged_signatures_fail_cleanly",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.083,
+      "status": "PASS"
+    },
+    {
+      "name": "test_admin_factor_age_includes_time_since_token_issued",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.038,
+      "status": "PASS"
+    },
+    {
+      "name": "test_internal_money_stays_blocked_without_provider[config]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.012,
+      "status": "PASS"
+    },
+    {
+      "name": "test_internal_money_stays_blocked_without_provider[sdk]",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.011,
+      "status": "PASS"
+    },
+    {
+      "name": "test_expired_connected_token_is_closed_for_reauthentication",
+      "class": "tests.test_milestone1_security",
+      "seconds": 0.042,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[invoice]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.078,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[milestone]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.07,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[milestones]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.07,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[escrow]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.072,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[escrow_invoice]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.067,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[payments]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.064,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[dispute]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.054,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[applications]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.059,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[messages]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.168,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[rating]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.076,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T07_outsider_cannot_read_nested_private_resources[amendments]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.066,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[create_milestone]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.059,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[edit_milestone]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.061,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[edit_invoice]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.056,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[send]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.069,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[cancel]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.069,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[terminate]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.065,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[submit]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.067,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[approve]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.058,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[reject]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.057,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[dispute]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.059,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[release]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.069,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[escrow_release]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.072,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[fund]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.053,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T08_T11_T17_T22_outsider_mutations_leave_state_unchanged[assign]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.054,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T09_T21_T22_privileged_fields_rejected[invoice-status-completed]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.062,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T09_T21_T22_privileged_fields_rejected[invoice-total_amount-1]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.061,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T09_T21_T22_privileged_fields_rejected[invoice-client_id-6b2ceeb1-01e2-4375-b6db-35b0823155a7]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.05,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T09_T21_T22_privileged_fields_rejected[invoice-freelancer_id-4d27b3f4-c587-4e39-83ac-1be4558eb156]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.059,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T09_T21_T22_privileged_fields_rejected[invoice-created_by_id-3d689dfb-3a8a-42c3-a436-3c45bf7f1ac0]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.067,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T09_T21_T22_privileged_fields_rejected[milestone-status-approved]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.057,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T09_T21_T22_privileged_fields_rejected[milestone-amount--10]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.049,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T09_T21_T22_privileged_fields_rejected[milestone-order-0]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.061,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T09_T21_T22_privileged_fields_rejected[milestone-invoice_id-8c53f9e5-5b26-4bb7-abd8-fcbd647c116a]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.05,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T09_T21_T22_privileged_fields_rejected[milestone-approved_at-2026-01-01T00:00:00Z]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.059,
+      "status": "PASS"
+    },
+    {
+      "name": "test_freelancer_cannot_approve_or_release[approve]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.064,
+      "status": "PASS"
+    },
+    {
+      "name": "test_freelancer_cannot_approve_or_release[release]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.06,
+      "status": "PASS"
+    },
+    {
+      "name": "test_freelancer_cannot_approve_or_release[escrow_release]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.068,
+      "status": "PASS"
+    },
+    {
+      "name": "test_release_requires_explicit_prior_approval[milestones]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.064,
+      "status": "PASS"
+    },
+    {
+      "name": "test_release_requires_explicit_prior_approval[escrow]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.065,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T19_T20_funded_and_terminal_cancellation_denied[funded]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.028,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T19_T20_funded_and_terminal_cancellation_denied[in_progress]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.011,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T19_T20_funded_and_terminal_cancellation_denied[completed]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.024,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T19_T20_funded_and_terminal_cancellation_denied[disputed]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.012,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T19_T20_funded_and_terminal_cancellation_denied[cancelled]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.024,
+      "status": "PASS"
+    },
+    {
+      "name": "test_public_marketplace_never_serializes_private_data",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.096,
+      "status": "PASS"
+    },
+    {
+      "name": "test_business_commands_recheck_actor_admin_mfa_and_binding",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.053,
+      "status": "PASS"
+    },
+    {
+      "name": "test_all_reads_and_disabled_autoapproval_do_not_write",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.424,
+      "status": "PASS"
+    },
+    {
+      "name": "test_first_identity_read_does_not_provision",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.063,
+      "status": "PASS"
+    },
+    {
+      "name": "test_mutual_amendment_needs_other_party_and_rejects_financial_changes",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.043,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T50_application_eligibility[client-True-True-funded]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.023,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T50_application_eligibility[admin-True-True-funded]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.035,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T50_application_eligibility[freelancer-False-True-funded]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.029,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T50_application_eligibility[freelancer-True-False-funded]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.026,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T50_application_eligibility[freelancer-True-True-sent]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.039,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T51_concurrent_acceptance_has_one_winner[0]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.187,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T51_concurrent_acceptance_has_one_winner[0.01]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.178,
+      "status": "PASS"
+    },
+    {
+      "name": "test_T51_concurrent_acceptance_has_one_winner[0.03]",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.224,
+      "status": "PASS"
+    },
+    {
+      "name": "test_assignment_failure_rolls_back_all_changes",
+      "class": "tests.test_milestone3_policy",
+      "seconds": 0.187,
+      "status": "PASS"
+    },
+    {
+      "name": "test_exact_boundary_rejects[NaN]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_exact_boundary_rejects[Infinity]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_exact_boundary_rejects[-1]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_exact_boundary_rejects[0]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_exact_boundary_rejects[0.001]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_exact_boundary_rejects[1000000.01]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_exact_boundary_rejects[True]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_29_paise_and_inr_only",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_idempotency_conflict_and_overdraw",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.017,
+      "status": "PASS"
+    },
+    {
+      "name": "test_history_cannot_be_updated_or_deleted[journal_accounts]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.003,
+      "status": "PASS"
+    },
+    {
+      "name": "test_history_cannot_be_updated_or_deleted[journal_operations]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.003,
+      "status": "PASS"
+    },
+    {
+      "name": "test_history_cannot_be_updated_or_deleted[journal_postings]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.003,
+      "status": "PASS"
+    },
+    {
+      "name": "test_database_rejects_unbalanced_commit[amounts0]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.156,
+      "status": "PASS"
+    },
+    {
+      "name": "test_database_rejects_unbalanced_commit[amounts1]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.161,
+      "status": "PASS"
+    },
+    {
+      "name": "test_database_rejects_unbalanced_commit[amounts2]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.149,
+      "status": "PASS"
+    },
+    {
+      "name": "test_direct_database_overdraft_and_sealed_operation",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.162,
+      "status": "PASS"
+    },
+    {
+      "name": "test_generated_sequences_conserve[0]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.176,
+      "status": "PASS"
+    },
+    {
+      "name": "test_generated_sequences_conserve[1]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.219,
+      "status": "PASS"
+    },
+    {
+      "name": "test_generated_sequences_conserve[2]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.221,
+      "status": "PASS"
+    },
+    {
+      "name": "test_generated_sequences_conserve[3]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.208,
+      "status": "PASS"
+    },
+    {
+      "name": "test_generated_sequences_conserve[4]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.205,
+      "status": "PASS"
+    },
+    {
+      "name": "test_failure_after_post_rolls_back",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.006,
+      "status": "PASS"
+    },
+    {
+      "name": "test_concurrent_spend_never_overdraws[0]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.177,
+      "status": "PASS"
+    },
+    {
+      "name": "test_concurrent_spend_never_overdraws[0.005]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.182,
+      "status": "PASS"
+    },
+    {
+      "name": "test_concurrent_spend_never_overdraws[0.02]",
+      "class": "tests.test_milestone4_accounting",
+      "seconds": 0.192,
+      "status": "PASS"
+    },
+    {
+      "name": "test_provider_calls_have_no_open_transaction",
+      "class": "tests.test_milestone5_payments",
+      "seconds": 0.037,
+      "status": "PASS"
+    },
+    {
+      "name": "test_lost_order_response_is_reconciled_not_recreated",
+      "class": "tests.test_milestone5_payments",
+      "seconds": 0.02,
+      "status": "PASS"
+    },
+    {
+      "name": "test_durable_inbox_duplicate_conflict_and_worker_restart",
+      "class": "tests.test_milestone5_payments",
+      "seconds": 0.048,
+      "status": "PASS"
+    },
+    {
+      "name": "test_missing_order_event_is_retained_for_retry",
+      "class": "tests.test_milestone5_payments",
+      "seconds": 0.011,
+      "status": "PASS"
+    },
+    {
+      "name": "test_callback_webhook_race_one_credit[0]",
+      "class": "tests.test_milestone5_payments",
+      "seconds": 0.208,
+      "status": "PASS"
+    },
+    {
+      "name": "test_callback_webhook_race_one_credit[0.005]",
+      "class": "tests.test_milestone5_payments",
+      "seconds": 0.228,
+      "status": "PASS"
+    },
+    {
+      "name": "test_callback_webhook_race_one_credit[0.02]",
+      "class": "tests.test_milestone5_payments",
+      "seconds": 0.339,
+      "status": "PASS"
+    },
+    {
+      "name": "test_callback_webhook_race_one_credit[0.05]",
+      "class": "tests.test_milestone5_payments",
+      "seconds": 0.247,
+      "status": "PASS"
+    },
+    {
+      "name": "test_partial_refund_leaves_remaining_work_and_immutable_decision",
+      "class": "tests.test_milestone6_settlements",
+      "seconds": 0.143,
+      "status": "PASS"
+    },
+    {
+      "name": "test_split_award_and_frozen_release",
+      "class": "tests.test_milestone6_settlements",
+      "seconds": 0.084,
+      "status": "PASS"
+    },
+    {
+      "name": "test_submitted_work_requires_other_party_exit_acceptance",
+      "class": "tests.test_milestone6_settlements",
+      "seconds": 0.084,
+      "status": "PASS"
+    },
+    {
+      "name": "test_revision_history_limit_and_stale_exit",
+      "class": "tests.test_milestone6_settlements",
+      "seconds": 0.072,
+      "status": "PASS"
+    },
+    {
+      "name": "test_cancel_unassigned_refunds_actual_verified_funds[False]",
+      "class": "tests.test_milestone6_settlements",
+      "seconds": 0.053,
+      "status": "PASS"
+    },
+    {
+      "name": "test_cancel_unassigned_refunds_actual_verified_funds[True]",
+      "class": "tests.test_milestone6_settlements",
+      "seconds": 0.052,
+      "status": "PASS"
+    },
+    {
+      "name": "test_no_policy_never_auto_releases",
+      "class": "tests.test_milestone7_workers",
+      "seconds": 0.05,
+      "status": "PASS"
+    },
+    {
+      "name": "test_notification_read_starts_contract_deadline",
+      "class": "tests.test_milestone7_workers",
+      "seconds": 0.051,
+      "status": "PASS"
+    },
+    {
+      "name": "test_release_failure_rolls_back_approval_and_recovers_once",
+      "class": "tests.test_milestone7_workers",
+      "seconds": 0.092,
+      "status": "PASS"
+    },
+    {
+      "name": "test_stale_submission_job_and_dispute_hold",
+      "class": "tests.test_milestone7_workers",
+      "seconds": 0.104,
+      "status": "PASS"
+    },
+    {
+      "name": "test_lease_expiry_and_old_worker_fencing",
+      "class": "tests.test_milestone7_workers",
+      "seconds": 0.077,
+      "status": "PASS"
+    },
+    {
+      "name": "test_email_failure_visible_and_html_escaped",
+      "class": "tests.test_milestone7_workers",
+      "seconds": 0.052,
+      "status": "PASS"
+    },
+    {
+      "name": "test_transfer_timeout_keeps_reservation_and_reconciles_once",
+      "class": "tests.test_milestone8_provider",
+      "seconds": 0.113,
+      "status": "PASS"
+    },
+    {
+      "name": "test_confirmed_failure_releases_reservation_and_reversal_compensates",
+      "class": "tests.test_milestone8_provider",
+      "seconds": 0.154,
+      "status": "PASS"
+    },
+    {
+      "name": "test_original_source_partial_refund",
+      "class": "tests.test_milestone8_provider",
+      "seconds": 0.097,
+      "status": "PASS"
+    },
+    {
+      "name": "test_beneficiary_hold_and_risk_limits",
+      "class": "tests.test_milestone8_provider",
+      "seconds": 0.074,
+      "status": "PASS"
+    },
+    {
+      "name": "test_mismatched_provider_evidence_remains_reserved_and_visible",
+      "class": "tests.test_milestone8_provider",
+      "seconds": 0.094,
+      "status": "PASS"
+    },
+    {
+      "name": "test_attachment_protocols_rejected[javascript:alert(1)]",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_attachment_protocols_rejected[data:text/html,hello]",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_attachment_protocols_rejected[http://example.com]",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_attachment_protocols_rejected[https://user:pass@example.com]",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.001,
+      "status": "PASS"
+    },
+    {
+      "name": "test_attachment_protocols_rejected[//example.com]",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_malformed_socket_frame_does_not_crash[payload0]",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.053,
+      "status": "PASS"
+    },
+    {
+      "name": "test_malformed_socket_frame_does_not_crash[None]",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.062,
+      "status": "PASS"
+    },
+    {
+      "name": "test_malformed_socket_frame_does_not_crash[payload2]",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.063,
+      "status": "PASS"
+    },
+    {
+      "name": "test_malformed_socket_frame_does_not_crash[payload3]",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.062,
+      "status": "PASS"
+    },
+    {
+      "name": "test_malformed_socket_frame_does_not_crash[payload4]",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.06,
+      "status": "PASS"
+    },
+    {
+      "name": "test_per_user_quota_and_size",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.118,
+      "status": "PASS"
+    },
+    {
+      "name": "test_independent_worker_managers_receive_committed_postgres_message",
+      "class": "tests.test_milestone9_chat",
+      "seconds": 0.211,
+      "status": "PASS"
+    },
+    {
+      "name": "test_funded_account_closure_preserves_obligations",
+      "class": "tests.test_milestone9_lifecycle",
+      "seconds": 0.052,
+      "status": "PASS"
+    },
+    {
+      "name": "test_closure_needs_approved_elapsed_retention_and_keeps_tombstone",
+      "class": "tests.test_milestone9_lifecycle",
+      "seconds": 0.038,
+      "status": "PASS"
+    },
+    {
+      "name": "test_export_requires_mfa_and_excludes_credentials",
+      "class": "tests.test_milestone9_lifecycle",
+      "seconds": 0.006,
+      "status": "PASS"
+    },
+    {
+      "name": "test_committed_closure_response_is_not_empty",
+      "class": "tests.test_milestone9_lifecycle",
+      "seconds": 0.007,
+      "status": "PASS"
+    },
+    {
+      "name": "test_atomic_project_creation_and_exact_total",
+      "class": "tests.test_milestone9_transactions",
+      "seconds": 0.027,
+      "status": "PASS"
+    },
+    {
+      "name": "test_bad_total_never_creates_partial_project",
+      "class": "tests.test_milestone9_transactions",
+      "seconds": 0.012,
+      "status": "PASS"
+    },
+    {
+      "name": "test_injected_second_milestone_failure_rolls_back_everything",
+      "class": "tests.test_milestone9_transactions",
+      "seconds": 0.015,
+      "status": "PASS"
+    },
+    {
+      "name": "test_unverified_cached_wallet_does_not_inflate_reporting",
+      "class": "tests.test_milestone9_transactions",
+      "seconds": 0.003,
+      "status": "PASS"
+    },
+    {
+      "name": "test_create_milestone_success",
+      "class": "tests.test_milestones.TestCreateMilestone",
+      "seconds": 0.021,
+      "status": "PASS"
+    },
+    {
+      "name": "test_create_milestone_zero_amount_fails",
+      "class": "tests.test_milestones.TestCreateMilestone",
+      "seconds": 0.021,
+      "status": "PASS"
+    },
+    {
+      "name": "test_submit_milestone_success",
+      "class": "tests.test_milestones.TestMilestoneStateTransitions",
+      "seconds": 0.057,
+      "status": "PASS"
+    },
+    {
+      "name": "test_client_cannot_submit_milestone",
+      "class": "tests.test_milestones.TestMilestoneStateTransitions",
+      "seconds": 0.068,
+      "status": "PASS"
+    },
+    {
+      "name": "test_approve_milestone_success",
+      "class": "tests.test_milestones.TestMilestoneStateTransitions",
+      "seconds": 0.089,
+      "status": "PASS"
+    },
+    {
+      "name": "test_freelancer_cannot_approve_own_milestone",
+      "class": "tests.test_milestones.TestMilestoneStateTransitions",
+      "seconds": 0.072,
+      "status": "PASS"
+    },
+    {
+      "name": "test_cannot_approve_pending_milestone",
+      "class": "tests.test_milestones.TestMilestoneStateTransitions",
+      "seconds": 0.077,
+      "status": "PASS"
+    },
+    {
+      "name": "test_dispute_submitted_milestone",
+      "class": "tests.test_milestones.TestMilestoneStateTransitions",
+      "seconds": 0.081,
+      "status": "PASS"
+    },
+    {
+      "name": "test_cannot_dispute_pending_milestone",
+      "class": "tests.test_milestones.TestMilestoneStateTransitions",
+      "seconds": 0.058,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2a$-Existing-Password-123-$2b$04$abcdefghijklmnopqrstuuobbpTMF5kzjgPI72tPTTICAxbCQ9jx6]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2a$-\\u092a\\u0941\\u0930\\u093e\\u0928\\u093e-\\u092a\\u093e\\u0938\\u0935\\u0930\\u094d\\u0921-$2b$04$abcdefghijklmnopqrstuupu6e8x58.RXqiD8i6PQUFWhrNJB5na2]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2a$-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-$2b$04$abcdefghijklmnopqrstuubzadhGtS2zEF.gu0yd0opP6cVzb.e0i]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2a$-\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9-$2b$04$abcdefghijklmnopqrstuuKiIlCeXB6chNXkLyAo8C7XcLPzh6zUe]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2b$-Existing-Password-123-$2b$04$abcdefghijklmnopqrstuuobbpTMF5kzjgPI72tPTTICAxbCQ9jx6]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2b$-\\u092a\\u0941\\u0930\\u093e\\u0928\\u093e-\\u092a\\u093e\\u0938\\u0935\\u0930\\u094d\\u0921-$2b$04$abcdefghijklmnopqrstuupu6e8x58.RXqiD8i6PQUFWhrNJB5na2]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2b$-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-$2b$04$abcdefghijklmnopqrstuubzadhGtS2zEF.gu0yd0opP6cVzb.e0i]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2b$-\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9-$2b$04$abcdefghijklmnopqrstuuKiIlCeXB6chNXkLyAo8C7XcLPzh6zUe]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2y$-Existing-Password-123-$2b$04$abcdefghijklmnopqrstuuobbpTMF5kzjgPI72tPTTICAxbCQ9jx6]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2y$-\\u092a\\u0941\\u0930\\u093e\\u0928\\u093e-\\u092a\\u093e\\u0938\\u0935\\u0930\\u094d\\u0921-$2b$04$abcdefghijklmnopqrstuupu6e8x58.RXqiD8i6PQUFWhrNJB5na2]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2y$-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-$2b$04$abcdefghijklmnopqrstuubzadhGtS2zEF.gu0yd0opP6cVzb.e0i]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_supported_existing_hashes[$2y$-\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9-$2b$04$abcdefghijklmnopqrstuuKiIlCeXB6chNXkLyAo8C7XcLPzh6zUe]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.002,
+      "status": "PASS"
+    },
+    {
+      "name": "test_new_hash_and_legacy_service",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.515,
+      "status": "PASS"
+    },
+    {
+      "name": "test_new_password_rejects_truncation_and_nul[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_new_password_rejects_truncation_and_nul[\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9\\xe9]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_new_password_rejects_truncation_and_nul[has\\x00nul]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_bad_stored_hash_fails_closed[bad-hash]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_bad_stored_hash_fails_closed[$2b$broken]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_bad_stored_hash_fails_closed[\\xe9]",
+      "class": "tests.test_password_compatibility",
+      "seconds": 0.0,
+      "status": "PASS"
+    },
+    {
+      "name": "test_create_order_success",
+      "class": "tests.test_payments.TestCreatePaymentOrder",
+      "seconds": 0.048,
+      "status": "PASS"
+    },
+    {
+      "name": "test_create_order_uses_injected_provider",
+      "class": "tests.test_payments.TestCreatePaymentOrder",
+      "seconds": 0.047,
+      "status": "PASS"
+    },
+    {
+      "name": "test_create_order_without_auth_fails",
+      "class": "tests.test_payments.TestCreatePaymentOrder",
+      "seconds": 0.036,
+      "status": "PASS"
+    },
+    {
+      "name": "test_verify_signed_test_provider_capture",
+      "class": "tests.test_payments.TestVerifyPayment",
+      "seconds": 0.063,
+      "status": "PASS"
+    },
+    {
+      "name": "test_verify_with_invalid_payment_id_fails",
+      "class": "tests.test_payments.TestVerifyPayment",
+      "seconds": 0.013,
+      "status": "PASS"
+    },
+    {
+      "name": "test_verify_with_nonexistent_payment_id_fails",
+      "class": "tests.test_payments.TestVerifyPayment",
+      "seconds": 0.012,
+      "status": "PASS"
+    },
+    {
+      "name": "test_get_my_profile_success",
+      "class": "tests.test_users.TestUsersMe",
+      "seconds": 0.035,
+      "status": "PASS"
+    },
+    {
+      "name": "test_get_profile_without_token_fails",
+      "class": "tests.test_users.TestUsersMe",
+      "seconds": 0.006,
+      "status": "PASS"
+    },
+    {
+      "name": "test_get_profile_with_bad_token_fails",
+      "class": "tests.test_users.TestUsersMe",
+      "seconds": 0.006,
+      "status": "PASS"
+    },
+    {
+      "name": "test_profile_has_no_password",
+      "class": "tests.test_users.TestUsersMe",
+      "seconds": 0.035,
+      "status": "PASS"
+    },
+    {
+      "name": "test_profile_has_correct_fields",
+      "class": "tests.test_users.TestUsersMe",
+      "seconds": 0.034,
+      "status": "PASS"
+    },
+    {
+      "name": "test_update_full_name_success",
+      "class": "tests.test_users.TestUpdateProfile",
+      "seconds": 0.041,
+      "status": "PASS"
+    },
+    {
+      "name": "test_update_without_token_fails",
+      "class": "tests.test_users.TestUpdateProfile",
+      "seconds": 0.007,
+      "status": "PASS"
+    }
+  ],
+  "original_findings": [
+    {
+      "id": "F01",
+      "title": "Unsigned authentication tokens accepted in production",
+      "milestone": 1,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F02",
+      "title": "Caller controls JWT trust root; arbitrary issuer can impersonate admin",
+      "milestone": 1,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F03",
+      "title": "Any user can become administrator through profile onboarding",
+      "milestone": 1,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F04",
+      "title": "Production users can mint money; missing payment SDK silently enables fake capture",
+      "milestone": 1,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F05",
+      "title": "Arbitrary milestone approval, amount inflation and release without client consent",
+      "milestone": 3,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F06",
+      "title": "Valid Razorpay signature can fund another, more expensive invoice",
+      "milestone": 5,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone5_payments.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F07",
+      "title": "Missing locks/idempotency cause concurrent double processing and ledger drift",
+      "milestone": 4,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F08",
+      "title": "Financial operations commit partially, then conceal failure",
+      "milestone": 4,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F09",
+      "title": "Escrow conservation, amount validation and currency arithmetic are not enforced",
+      "milestone": 4,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F10",
+      "title": "Disputes do not reliably freeze money or create an actionable case",
+      "milestone": 6,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F11",
+      "title": "Admin review can reopen resolved disputes and pay twice; decision lost",
+      "milestone": 6,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F12",
+      "title": "Cancellation and termination defeat payment protection; partial refunds strand other work",
+      "milestone": 6,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F13",
+      "title": "Fresh migrations produce an unusable application schema",
+      "milestone": 2,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_migrations.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F14",
+      "title": "Webhook acknowledgement is not a recoverable accounting protocol",
+      "milestone": 5,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone5_payments.py",
+      "remaining": "Actual provider integration and unmatched refund/reversal resolution need staging evidence"
+    },
+    {
+      "id": "F15",
+      "title": "Cross-project sensitive records readable by unrelated users",
+      "milestone": 3,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F16",
+      "title": "Auto-approval is visitor-triggered, nonrecoverable and not tied to an agreed deadline policy",
+      "milestone": 7,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone7_workers.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F17",
+      "title": "No real withdrawal/payout or provider refund execution",
+      "milestone": 8,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone8_provider.py",
+      "remaining": "Actual Route onboarding, transfer/refund/bank settlement certification is UNVERIFIED"
+    },
+    {
+      "id": "F18",
+      "title": "Regulated custody/escrow operating model is not established",
+      "milestone": 1,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "remaining": "Custody, permitted holding, settlement, refunds, chargebacks and reusable balance permission are not approved"
+    },
+    {
+      "id": "F19",
+      "title": "Fraud, chargeback and beneficiary-risk controls absent",
+      "milestone": 8,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone8_provider.py",
+      "remaining": "Risk holds/limits/loss controls exist; partner KYC mapping, fraud operations and loss policy are not approved"
+    },
+    {
+      "id": "F20",
+      "title": "No immutable money ledger or database conservation backstop",
+      "milestone": 4,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F21",
+      "title": "Dependency security and test-install baseline are not deployable as documented",
+      "milestone": 2,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_password_compatibility.py",
+      "remaining": "Zero advisory findings locally; remote CI execution remains UNVERIFIED"
+    },
+    {
+      "id": "F22",
+      "title": "No recovery when payment webhooks are lost, delayed or inconsistent",
+      "milestone": 8,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone8_provider.py",
+      "remaining": "Payment/intent reconciliation exists; provider settlement reports, fees/taxes and audited repair procedures are not certified end to end"
+    },
+    {
+      "id": "F23",
+      "title": "Dashboard/admin totals do not describe the money actually moved",
+      "milestone": 9,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone9_transactions.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F24",
+      "title": "Email notification paths silently fail and interpolate unescaped user content",
+      "milestone": 7,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone7_workers.py",
+      "remaining": "Escaped outbox/retry and signed bounce/delivery evidence tested; actual email provider delivery UNVERIFIED"
+    },
+    {
+      "id": "F25",
+      "title": "Clients can apply as freelancers; assignment is not one atomic transition",
+      "milestone": 3,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F26",
+      "title": "WebSocket lifecycle/abuse protections incomplete",
+      "milestone": 9,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone9_chat.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F27",
+      "title": "Default rate limit not wired globally; headers and deployment protections unverified",
+      "milestone": 10,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone10_operations.py",
+      "remaining": "Shared API limits/headers tested; actual TLS/proxy/CSP deployment is UNVERIFIED"
+    },
+    {
+      "id": "F28",
+      "title": "No complete cancellation, inactivity, revision or dispute-timeout policy",
+      "milestone": 6,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "remaining": "Exit/revision/evidence/escalation commands tested; binding policy and staffed adjudication SLA unapproved"
+    },
+    {
+      "id": "F29",
+      "title": "Fees, tax and legally useful invoicing absent",
+      "milestone": 9,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone9_lifecycle.py",
+      "remaining": "Versioned gross/fee/net terms implemented; GST/TDS applicability, fiscal documents and credit notes require approved rules and implementation"
+    },
+    {
+      "id": "F30",
+      "title": "Privacy/account closure and retention policy absent",
+      "milestone": 9,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone9_lifecycle.py",
+      "remaining": "Export/closure/pseudonymization implemented; approved retention and operational privacy process pending"
+    },
+    {
+      "id": "F31",
+      "title": "No operational detection or tested recovery for money failures",
+      "milestone": 10,
+      "status": "PARTIAL LAUNCH BLOCKER",
+      "evidence": "backend/tests/test_milestone10_operations.py",
+      "remaining": "Local encrypted restore and metrics tested; offsite schedule, staging recovery and alert routing UNVERIFIED"
+    },
+    {
+      "id": "F32",
+      "title": "Frontend can report success for incomplete invoice creation",
+      "milestone": 9,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone9_chat.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F33",
+      "title": "Locked-role update and README frontend configuration cause runtime failures",
+      "milestone": 2,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_password_compatibility.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F34",
+      "title": "Reviews and UI links overstate delivered functionality",
+      "milestone": 9,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_milestone9_chat.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    },
+    {
+      "id": "F35",
+      "title": "Documentation/package housekeeping masks the real integration baseline",
+      "milestone": 2,
+      "status": "IMPLEMENTED AND LOCALLY VERIFIED",
+      "evidence": "backend/tests/test_password_compatibility.py",
+      "remaining": "No remaining instance demonstrated by the current local regression suite; independent review still required"
+    }
+  ],
+  "original_checks": [
+    {
+      "original_check": "test_T01_happy_path_conserves_wallets",
+      "id": "T01",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Journal-derived capture and allocation conservation replaces synthetic-wallet happy path"
+    },
+    {
+      "original_check": "test_T02_unsigned_test_token_rejected_in_production",
+      "id": "T02",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Unsigned token denied"
+    },
+    {
+      "original_check": "test_T03_first_login_cannot_choose_admin",
+      "id": "T03",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Admin onboarding rejected"
+    },
+    {
+      "original_check": "test_T04_onboarding_cannot_be_reset_to_escalate",
+      "id": "T04",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Onboarding cannot reset"
+    },
+    {
+      "original_check": "test_T05_locked_role_update_does_not_null_role",
+      "id": "T05",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Locked roles clearly rejected without NULL"
+    },
+    {
+      "original_check": "test_T06_deposit_disabled_in_production",
+      "id": "T06",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Public synthetic deposit absent"
+    },
+    {
+      "original_check": "test_T07_private_records_reject_outsiders[invoice]",
+      "id": "T07",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Participant authorization on every nested resource"
+    },
+    {
+      "original_check": "test_T07_private_records_reject_outsiders[milestone]",
+      "id": "T07",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Participant authorization on every nested resource"
+    },
+    {
+      "original_check": "test_T07_private_records_reject_outsiders[escrow]",
+      "id": "T07",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Participant authorization on every nested resource"
+    },
+    {
+      "original_check": "test_T07_private_records_reject_outsiders[payments]",
+      "id": "T07",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Participant authorization on every nested resource"
+    },
+    {
+      "original_check": "test_T07_private_records_reject_outsiders[dispute]",
+      "id": "T07",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Participant authorization on every nested resource"
+    },
+    {
+      "original_check": "test_T08_outsider_cannot_create_milestone",
+      "id": "T08",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Commands authorize milestone creation"
+    },
+    {
+      "original_check": "test_T09_outsider_cannot_approve_by_update_and_release",
+      "id": "T09",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Privileged fields rejected; release requires client approval"
+    },
+    {
+      "original_check": "test_T10_assigned_freelancer_cannot_self_approve",
+      "id": "T10",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Freelancer approval/release denied"
+    },
+    {
+      "original_check": "test_T11_outsider_cannot_release_approved[/milestones/{}/release]",
+      "id": "T11",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Both release routes use shared client policy"
+    },
+    {
+      "original_check": "test_T11_outsider_cannot_release_approved[/escrow/release/{}]",
+      "id": "T11",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Both release routes use shared client policy"
+    },
+    {
+      "original_check": "test_T12_milestone_totals_must_match_before_funding",
+      "id": "T12",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Exact amount and allocation validation before funding"
+    },
+    {
+      "original_check": "test_T13_release_never_exceeds_escrow",
+      "id": "T13",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Journal overdraft and conservation constraints"
+    },
+    {
+      "original_check": "test_T14_remaining_escrow_not_marked_complete",
+      "id": "T14",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Terminal obligations require conserved residual"
+    },
+    {
+      "original_check": "test_T15_insufficient_funds_does_not_commit_funded",
+      "id": "T15",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Failed funding transaction leaves no financial writes"
+    },
+    {
+      "original_check": "test_T16_wallet_failure_rolls_back_release",
+      "id": "T16",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Injected post failure rolls back"
+    },
+    {
+      "original_check": "test_T17_dedicated_transition_guards[submit-client-403]",
+      "id": "T17",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Named command transition guards"
+    },
+    {
+      "original_check": "test_T17_dedicated_transition_guards[approve-freelancer-403]",
+      "id": "T17",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Named command transition guards"
+    },
+    {
+      "original_check": "test_T17_dedicated_transition_guards[approve-client-400]",
+      "id": "T17",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Named command transition guards"
+    },
+    {
+      "original_check": "test_T17_dedicated_transition_guards[release-client-400]",
+      "id": "T17",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Named command transition guards"
+    },
+    {
+      "original_check": "test_T18_repeated_release_rejected",
+      "id": "T18",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Idempotency and terminal transition prevent repeat payment"
+    },
+    {
+      "original_check": "test_T19_cancel_active_project_rejected",
+      "id": "T19",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Funded cancellation uses settlement rules"
+    },
+    {
+      "original_check": "test_T20_termination_cannot_confiscate_submitted_work",
+      "id": "T20",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Mutual exit protects submitted work"
+    },
+    {
+      "original_check": "test_T21_invoice_status_not_mass_assignable",
+      "id": "T21",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "General update forbids status"
+    },
+    {
+      "original_check": "test_T22_negative_update_does_not_persist",
+      "id": "T22",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Strict amounts and schemas before writes"
+    },
+    {
+      "original_check": "test_T23_dispute_creation_freezes_milestone",
+      "id": "T23",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Dispute and freeze are atomic"
+    },
+    {
+      "original_check": "test_T24_outsider_cannot_raise_dispute",
+      "id": "T24",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Outsider dispute denied"
+    },
+    {
+      "original_check": "test_T25_milestone_dispute_creates_admin_case",
+      "id": "T25",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Both entry points create visible case"
+    },
+    {
+      "original_check": "test_T26_open_dispute_blocks_manual_release",
+      "id": "T26",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Shared freeze blocks manual settlement"
+    },
+    {
+      "original_check": "test_T27_admin_resolution_once_happy_path[resolved_release]",
+      "id": "T27",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Immutable resolution once after review and evidence window"
+    },
+    {
+      "original_check": "test_T27_admin_resolution_once_happy_path[resolved_refund]",
+      "id": "T27",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Immutable resolution once after review and evidence window"
+    },
+    {
+      "original_check": "test_T28_review_cannot_reopen_resolved_case",
+      "id": "T28",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Resolved cases cannot reopen for payment"
+    },
+    {
+      "original_check": "test_T29_partial_refund_leaves_other_funds_releasable",
+      "id": "T29",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Partial refund leaves other allocations available"
+    },
+    {
+      "original_check": "test_T30_autoapproval_due_and_repeat_once",
+      "id": "T30",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone7_workers.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Durable accepted-policy job replaces GET-triggered release"
+    },
+    {
+      "original_check": "test_T31_autoapproval_before_deadline_no_release",
+      "id": "T31",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone7_workers.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Read acknowledgement plus 24h controls deadline"
+    },
+    {
+      "original_check": "test_T32_autoapproval_respects_open_dispute",
+      "id": "T32",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone7_workers.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Execution rechecks dispute and current submission"
+    },
+    {
+      "original_check": "test_T33_autoapproval_retries_failed_release",
+      "id": "T33",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone7_workers.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Failed release rolls back approval and retries"
+    },
+    {
+      "original_check": "test_T34_valid_checkout_signature",
+      "id": "T34",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Real HMAC verification with stored order and fetched capture"
+    },
+    {
+      "original_check": "test_T35_tampered_checkout_signature",
+      "id": "T35",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Tampered signature denied"
+    },
+    {
+      "original_check": "test_T36_checkout_order_bound_to_record",
+      "id": "T36",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Owner and stored order binding"
+    },
+    {
+      "original_check": "test_T37_checkout_signature_not_reusable_across_invoices",
+      "id": "T37",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Provider evidence amount/currency/invoice binding"
+    },
+    {
+      "original_check": "test_T38_checkout_verification_checks_owner",
+      "id": "T38",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Only payer verifies capture"
+    },
+    {
+      "original_check": "test_T39_invalid_replay_does_not_downgrade_captured",
+      "id": "T39",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Invalid replay cannot downgrade captured record"
+    },
+    {
+      "original_check": "test_T40_mock_orders_fail_closed_in_production",
+      "id": "T40",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "No mock provider fallback"
+    },
+    {
+      "original_check": "test_T41_webhook_valid_tampered_raw_body",
+      "id": "T41",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Raw body signature verified"
+    },
+    {
+      "original_check": "test_T42_webhook_sequential_duplicate_once",
+      "id": "T42",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone5_payments.py",
+      "passing_cases_in_evidence_module": 8,
+      "notes": "Durable inbox and business key deduplication"
+    },
+    {
+      "original_check": "test_T43_webhook_retries_after_midflight_failure",
+      "id": "T43",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone5_payments.py",
+      "passing_cases_in_evidence_module": 8,
+      "notes": "Durable leased retry after failure"
+    },
+    {
+      "original_check": "test_T44_webhook_amount_currency_checked",
+      "id": "T44",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Captured provider evidence checked against contract"
+    },
+    {
+      "original_check": "test_T45_external_refund_updates_balances",
+      "id": "T45",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone8_provider.py",
+      "passing_cases_in_evidence_module": 5,
+      "notes": "Original-source matched refund intent and compensation"
+    },
+    {
+      "original_check": "test_T46_chat_participant_checks",
+      "id": "T46",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Chat participant policy"
+    },
+    {
+      "original_check": "test_T47_websocket_persists_message",
+      "id": "T47",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone9_chat.py",
+      "passing_cases_in_evidence_module": 12,
+      "notes": "Persisted messages and authenticated sockets"
+    },
+    {
+      "original_check": "test_T48_inactive_user_cannot_connect_websocket",
+      "id": "T48",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Disabled sockets rejected and revalidated"
+    },
+    {
+      "original_check": "test_T49_message_length_limited",
+      "id": "T49",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone9_chat.py",
+      "passing_cases_in_evidence_module": 12,
+      "notes": "Bounded validated payloads"
+    },
+    {
+      "original_check": "test_T50_clients_cannot_apply_as_freelancers",
+      "id": "T50",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Funded-only eligible freelancer applications"
+    },
+    {
+      "original_check": "test_T51_application_owner_guard_and_assignment",
+      "id": "T51",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone3_policy.py",
+      "passing_cases_in_evidence_module": 59,
+      "notes": "Atomic owner acceptance and concurrent one-winner assignment"
+    },
+    {
+      "original_check": "test_T52_dashboard_reconciles_released_wallet",
+      "id": "T52",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone9_transactions.py",
+      "passing_cases_in_evidence_module": 4,
+      "notes": "Journal read model replaces cached aggregate; provider reversal read-model regression in test_milestone8_provider.py"
+    },
+    {
+      "original_check": "test_T53_concurrent_release_exactly_once",
+      "id": "T53",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Concurrent locked spending no double allocation"
+    },
+    {
+      "original_check": "test_T54_concurrent_wallet_locks_conserve_balance",
+      "id": "T54",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Journal reservation spending replaces reusable wallet locks"
+    },
+    {
+      "original_check": "test_T55_arbitrary_issuer_cannot_impersonate_admin",
+      "id": "T55",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Attacker issuer never controls fetch target"
+    },
+    {
+      "original_check": "test_T56_missing_expiration_rejected",
+      "id": "T56",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Required expiration and claims verified"
+    },
+    {
+      "original_check": "test_T57_database_rejects_negative_wallet",
+      "id": "T57",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Protected journal account nonnegativity replaces untrusted legacy wallet"
+    },
+    {
+      "original_check": "test_T58_paise_conversion_exact",
+      "id": "T58",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone4_accounting.py",
+      "passing_cases_in_evidence_module": 25,
+      "notes": "Exact bounded paise conversion"
+    },
+    {
+      "original_check": "test_T59_missing_auth_and_non_admin_blocked",
+      "id": "T59",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Missing auth/non-admin/MFA gates"
+    },
+    {
+      "original_check": "test_T60_concurrent_webhooks_apply_money_once",
+      "id": "T60",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone5_payments.py",
+      "passing_cases_in_evidence_module": 8,
+      "notes": "Four controlled callback-webhook schedules produce one credit"
+    },
+    {
+      "original_check": "test_T61_checkout_identical_replay_idempotent",
+      "id": "T61",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Identical verified capture retry returns original"
+    },
+    {
+      "original_check": "test_T62_no_automatic_scheduler_registered",
+      "id": "T62",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone7_workers.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Persistent worker behavior replaces source-pattern absence check"
+    },
+    {
+      "original_check": "test_T63_expired_and_wrong_algorithm_tokens_rejected",
+      "id": "T63",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone1_security.py",
+      "passing_cases_in_evidence_module": 86,
+      "notes": "Expiry, algorithm and signature checks"
+    },
+    {
+      "original_check": "test_C01_cors_rejects_unlisted_origin",
+      "id": "C01",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone10_operations.py",
+      "passing_cases_in_evidence_module": 18,
+      "notes": "Exact CORS origin allowlist retained; original control passed; deployment origin contract tested"
+    },
+    {
+      "original_check": "test_C02_deposit_rate_limit_enforced",
+      "id": "C02",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone10_operations.py",
+      "passing_cases_in_evidence_module": 18,
+      "notes": "Synthetic deposit endpoint removed; shared request limits replace deposit-only quota"
+    },
+    {
+      "original_check": "test_C03_default_rate_limit_applies_to_undecorated_routes",
+      "id": "C03",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone10_operations.py",
+      "passing_cases_in_evidence_module": 18,
+      "notes": "Shared identity/IP quotas across app instances with fail-closed DB outage"
+    },
+    {
+      "original_check": "test_C04_security_headers_present",
+      "id": "C04",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone10_operations.py",
+      "passing_cases_in_evidence_module": 18,
+      "notes": "API security headers tested; nginx TLS/CSP deployment remains UNVERIFIED"
+    },
+    {
+      "original_check": "test_C05_freelancer_can_see_dispute_against_them",
+      "id": "C05",
+      "status": "LOCAL SUCCESSOR EVIDENCE",
+      "evidence": "backend/tests/test_milestone6_settlements.py",
+      "passing_cases_in_evidence_module": 6,
+      "notes": "Both parties see/respond to cases in shared participant policy"
+    },
+    {
+      "original_check": "test_C06_openapi_remains_visible_with_debug_false",
+      "id": "C06",
+      "status": "REPLACED CONTRACT VERIFIED LOCALLY",
+      "evidence": "backend/tests/test_milestone10_operations.py",
+      "passing_cases_in_evidence_module": 18,
+      "notes": "OpenAPI is deliberately default-off; explicit enablement tested"
+    }
+  ],
+  "original_check_count": 78,
+  "original_finding_count": 35
+}

@@ -1,3 +1,5 @@
+from app.core.amounts import Amount, INR
+from app.schemas.command import CommandModel
 import uuid
 from datetime import datetime
 from pydantic import BaseModel, computed_field
@@ -5,22 +7,13 @@ from app.models.escrow import EscrowStatus
 
 
 # ─── Create (internal — created when invoice is funded) ─────
-class EscrowCreate(BaseModel):
+class EscrowCreate(CommandModel):
     invoice_id: uuid.UUID
-    total_amount: float
-    currency: str = "INR"
+    total_amount: Amount
+    currency: INR = "INR"
 
 
 # ─── Update (internal — updated on release/refund) ──────────
-class EscrowUpdate(BaseModel):
-    status: EscrowStatus | None = None
-    released_amount: float | None = None
-    refunded_amount: float | None = None
-    funded_at: datetime | None = None
-    fully_released_at: datetime | None = None
-
-
-# ─── Response ───────────────────────────────────────────────
 class EscrowResponse(BaseModel):
     id: uuid.UUID
     invoice_id: uuid.UUID

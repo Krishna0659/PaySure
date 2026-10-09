@@ -11,7 +11,7 @@ from app.db.base import Base
 class InvoiceStatus(str, enum.Enum):
     draft = "draft"
     sent = "sent"
-    funded = "funded"       # Client has deposited into escrow
+    funded = "funded"  # Client has deposited into escrow
     in_progress = "in_progress"
     completed = "completed"
     cancelled = "cancelled"
@@ -41,7 +41,17 @@ class Invoice(Base):
         default=InvoiceStatus.draft,
     )
 
-    due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    due_date: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    # Historical creator is unknown; new commands always set this server-side.
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", name="fk_invoice_created_by"),
+        nullable=True,
+    )
+    public_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Foreign Keys — who created it and who needs to pay
     freelancer_id: Mapped[uuid.UUID | None] = mapped_column(

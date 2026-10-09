@@ -13,23 +13,20 @@ export const FadeUp = ({ children, delay = 0 }) => (
   </motion.div>
 );
 
-export function getIconForStat(label) {
-  const map = {
-    'Total Earned': TrendingUp,
-    'Active Projects': FileText,
-    'Pending Approval': Clock,
-    'Escrow Locked': Lock,
-    'Escrow Balance': Lock,
-    'Awaiting Approval': Clock,
-    'Total Paid Out': CheckCircle
-  };
-  return map[label] || AlertCircle;
-}
+const STAT_ICONS = {
+  'Available Earned Entitlement': <TrendingUp size={16} />,
+  'Active Projects': <FileText size={16} />,
+  'Pending Approval': <Clock size={16} />,
+  'Escrow Locked': <Lock size={16} />,
+  'Escrow Balance': <Lock size={16} />,
+  'Awaiting Approval': <Clock size={16} />,
+  'Released Entitlements': <CheckCircle size={16} />,
+};
 
-export function getAccentForStat(label) {
+function getAccentForStat(label) {
   const map = {
-    'Total Earned': '#34D399',
-    'Total Paid Out': '#34D399',
+    'Available Earned Entitlement': '#34D399',
+    'Released Entitlements': '#34D399',
     'Active Projects': '#34D399',
     'Pending Approval': '#FBBF24',
     'Awaiting Approval': '#FBBF24',
@@ -67,7 +64,6 @@ export function DashboardSkeleton() {
 }
 
 export function StatCard({ label, value, sub }) {
-  const Icon = getIconForStat(label);
   const accent = getAccentForStat(label);
   return (
     <BorderGlow
@@ -97,7 +93,7 @@ export function StatCard({ label, value, sub }) {
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           color: accent,
         }}>
-          <Icon size={16} />
+          {STAT_ICONS[label] || <AlertCircle size={16} />}
         </div>
         <div>
           <div style={{
@@ -124,6 +120,9 @@ export function Badge({ status }) {
     sent:      { bg: 'rgba(96,165,250,0.1)',  color: '#60A5FA', border: 'rgba(96,165,250,0.2)',  label: 'Sent' },
     in_progress: { bg: 'rgba(96,165,250,0.1)',  color: '#60A5FA', border: 'rgba(96,165,250,0.2)',  label: 'Active' },
     disputed:  { bg: 'rgba(248,113,113,0.1)', color: '#F87171', border: 'rgba(248,113,113,0.2)', label: 'Disputed' },
+    completed: { bg: 'rgba(52,211,153,0.1)', color: '#34D399', border: 'rgba(52,211,153,0.2)', label: 'Completed' },
+    settled: { bg: 'rgba(52,211,153,0.1)', color: '#34D399', border: 'rgba(52,211,153,0.2)', label: 'Settled' },
+    pending: { bg: 'rgba(107,114,128,0.1)', color: '#9CA3AF', border: 'rgba(107,114,128,0.2)', label: 'Pending' },
     draft:     { bg: 'rgba(107,114,128,0.1)', color: '#6B7280', border: 'rgba(107,114,128,0.2)', label: 'Draft' },
   };
   const s = map[status] || map.draft;

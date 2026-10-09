@@ -9,10 +9,10 @@ from app.db.base import Base
 
 
 class WalletTransactionType(str, enum.Enum):
-    deposit = "deposit"           # Client adds money to wallet
-    escrow_lock = "escrow_lock"   # Client funds a project (wallet → escrow)
-    release = "release"           # Freelancer receives milestone payment
-    refund = "refund"             # Escrow returned to client wallet
+    deposit = "deposit"  # Client adds money to wallet
+    escrow_lock = "escrow_lock"  # Client funds a project (wallet → escrow)
+    release = "release"  # Freelancer receives milestone payment
+    refund = "refund"  # Escrow returned to client wallet
 
 
 class WalletTransactionStatus(str, enum.Enum):
@@ -33,12 +33,18 @@ class Wallet(Base):
     )
 
     # Available balance — can be used to fund projects
-    balance: Mapped[float] = mapped_column(Numeric(12, 2), default=0.00, nullable=False)
+    balance: Mapped[float] = mapped_column(
+        Numeric(12, 2), default=0.00, server_default="0.00", nullable=False
+    )
 
     # Funds locked in active project escrows
-    escrow_balance: Mapped[float] = mapped_column(Numeric(12, 2), default=0.00, nullable=False)
+    escrow_balance: Mapped[float] = mapped_column(
+        Numeric(12, 2), default=0.00, server_default="0.00", nullable=False
+    )
 
-    currency: Mapped[str] = mapped_column(String(10), default="INR", nullable=False)
+    currency: Mapped[str] = mapped_column(
+        String(10), default="INR", server_default="INR", nullable=False
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
@@ -52,8 +58,10 @@ class Wallet(Base):
     # Relationships
     user: Mapped["User"] = relationship("User", back_populates="wallet")
     transactions: Mapped[list["WalletTransaction"]] = relationship(
-        "WalletTransaction", back_populates="wallet",
-        cascade="all, delete-orphan", order_by="WalletTransaction.created_at.desc()"
+        "WalletTransaction",
+        back_populates="wallet",
+        cascade="all, delete-orphan",
+        order_by="WalletTransaction.created_at.desc()",
     )
 
     def __repr__(self) -> str:
@@ -76,7 +84,9 @@ class WalletTransaction(Base):
     )
 
     amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
-    currency: Mapped[str] = mapped_column(String(10), default="INR", nullable=False)
+    currency: Mapped[str] = mapped_column(
+        String(10), default="INR", server_default="INR", nullable=False
+    )
 
     # Optional link to the invoice this transaction relates to
     invoice_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -89,6 +99,7 @@ class WalletTransaction(Base):
         SAEnum(WalletTransactionStatus, name="wallettransactionstatus"),
         nullable=False,
         default=WalletTransactionStatus.completed,
+        server_default="completed",
     )
 
     created_at: Mapped[datetime] = mapped_column(

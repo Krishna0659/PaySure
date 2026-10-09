@@ -167,4 +167,25 @@ class TestProtectedRouteAccess:
         """Health check endpoint is public — no auth required."""
         response = client.get("/health")
         assert response.status_code == 200
-        assert response.json()["status"] == "ok"
+        assert response.json()["status"] == "ok"
+
+
+# These tests cover authentication and therefore do not use the business auth override.
+@pytest.fixture
+def client(security_client, signer):
+    return security_client
+
+
+@pytest.fixture
+def freelancer_headers(freelancer_user, signer):
+    return signer(sub=freelancer_user.clerk_id)
+
+
+@pytest.fixture
+def client_headers(client_user, signer):
+    return signer(sub=client_user.clerk_id)
+
+
+@pytest.fixture
+def admin_headers(admin_user, signer):
+    return signer(sub=admin_user.clerk_id)

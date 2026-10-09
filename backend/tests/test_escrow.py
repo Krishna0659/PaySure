@@ -1,4 +1,7 @@
 import pytest
+from tests.payment_helpers import signature
+
+pytestmark = pytest.mark.usefixtures("payment_provider")
 from datetime import datetime, timedelta
 
 
@@ -38,8 +41,8 @@ def create_fully_funded_invoice(client, freelancer_headers, client_headers, clie
 
     verify_resp = client.post("/api/v1/payments/verify", headers=client_headers, json={
         "razorpay_order_id": order_data["razorpay_order_id"],
-        "razorpay_payment_id": "pay_mock_escrow",
-        "razorpay_signature": "mock_sig",
+        "razorpay_payment_id": f"pay_{order_data['razorpay_order_id']}",
+        "razorpay_signature": signature(order_data["razorpay_order_id"]),
         "payment_id": str(order_data["payment_id"])
     })
 

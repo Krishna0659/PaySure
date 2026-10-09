@@ -1,0 +1,7 @@
+PASS Creation failure preserves inputs
+PASS Atomic creation and verified capture show 100 INR
+PASS Freelancer proposal and atomic client assignment
+PASS Client approval then release conserves accounting
+PASS Profile save, account export and obligation-protected closure
+PASS Unapproved provider setup surfaces failure
+PASS Admin reporting and refused premature account closure

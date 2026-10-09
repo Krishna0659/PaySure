@@ -1,0 +1,13 @@
+x....................................................................... [ 29%]
+........................................................................ [ 59%]
+........................................................................ [ 89%]
+..........................                                               [100%]
+=============================== warnings summary ===============================
+../../../../../tmp/paysure-m2/venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /tmp/paysure-m2/venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+XFAIL backend/tests/contracts/test_known_money_defects.py::test_release_cannot_exceed_funded_escrow - F09: release can exceed funded escrow; owner backend maintainer; next money milestone
+241 passed, 1 xfailed, 1 warning in 11.32s

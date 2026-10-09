@@ -15,6 +15,8 @@ import DisputesPage from './pages/DisputesPage'
 import AdminPage from './pages/AdminPage'
 import LoginPage from './pages/LoginPage'
 import WalletPage from './pages/WalletPage'
+import MarketplacePage from './pages/MarketplacePage'
+import AccountPage from './pages/AccountPage'
 
 function App() {
   return (
@@ -31,11 +33,13 @@ function App() {
         {/* Fully Authenticated and Onboarded Routes */}
         <Route path="/dashboard" element={<RequireOnboarded><DashboardPage/></RequireOnboarded>} />
         
+        <Route path="/marketplace" element={<RequireOnboarded><MarketplacePage /></RequireOnboarded>} />
         <Route path="/invoices" element={<RequireOnboarded><InvoicesPage /></RequireOnboarded>} />
         <Route path="/invoices/new" element={<RequireOnboarded><CreateInvoicePage /></RequireOnboarded>} />
         <Route path="/invoices/:id" element={<RequireOnboarded><InvoiceDetailPage /></RequireOnboarded>} />
         
         <Route path="/payments" element={<RequireOnboarded><PaymentsPage /></RequireOnboarded>} />
+        <Route path="/account" element={<RequireOnboarded><AccountPage /></RequireOnboarded>} />
         <Route path="/wallet" element={<RequireOnboarded><WalletPage /></RequireOnboarded>} />
         <Route path="/disputes" element={<RequireOnboarded><DisputesPage /></RequireOnboarded>} />
 

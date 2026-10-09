@@ -1,3 +1,4 @@
+from app.core.policy import get_actor
 import uuid
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -29,25 +30,27 @@ def _enrich(app) -> dict:
 def apply(
     data: ApplicationCreate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Freelancer applies to a funded project."""
     application = apply_to_invoice(
         db,
         invoice_id=data.invoice_id,
-        freelancer_id=current_user.id,
+        actor=actor,
         proposal_text=data.proposal_text,
     )
-    return success_response(data=_enrich(application), message="Application submitted successfully")
+    return success_response(
+        data=_enrich(application), message="Application submitted successfully"
+    )
 
 
 @router.get("/mine")
 def my_applications(
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Freelancer views their own applications."""
-    apps = get_my_applications(db, current_user.id)
+    apps = get_my_applications(db, actor=actor)
     return success_response(data=[_enrich(a) for a in apps])
 
 
@@ -55,10 +58,10 @@ def my_applications(
 def invoice_applications(
     invoice_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Client views all applications for their invoice."""
-    apps = get_applications_for_invoice(db, invoice_id, current_user.id)
+    apps = get_applications_for_invoice(db, invoice_id, actor=actor)
     return success_response(data=[_enrich(a) for a in apps])
 
 
@@ -66,19 +69,22 @@ def invoice_applications(
 def approve(
     application_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Client approves an application — assigns freelancer and starts project."""
-    application = approve_application(db, application_id, current_user.id)
-    return success_response(data=_enrich(application), message="Application approved — project is now in progress")
+    application = approve_application(db, application_id, actor=actor)
+    return success_response(
+        data=_enrich(application),
+        message="Application approved — project is now in progress",
+    )
 
 
 @router.post("/{application_id}/reject")
 def reject(
     application_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    actor=Depends(get_actor),
 ):
     """Client rejects an application."""
-    application = reject_application(db, application_id, current_user.id)
+    application = reject_application(db, application_id, actor=actor)
     return success_response(data=_enrich(application), message="Application rejected")

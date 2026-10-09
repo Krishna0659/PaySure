@@ -1,9 +1,11 @@
+import { apiFetch } from '../lib/api';
+import { toPaise, fromPaise } from '../lib/money';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/react';
 import { ArrowLeft, Plus, Trash2, Loader2, Save } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
-import { useUserContext } from '../context/UserContext';
+import { useUserContext } from '../context/user-context';
 import { FadeUp, SectionCard } from '../features/dashboard/components/DashboardShared';
 import BorderGlow from '../components/ui/BorderGlow';
 
@@ -61,46 +63,12 @@ export default function CreateInvoicePage() {
     setIsSubmitting(true);
 
     try {
-      const token = await getToken();
-      const headers = {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      };
-
-      // 1. Create Dashboard Base Invoice
-      const invoiceRes = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/invoices/`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          title,
-          description: description || null,
-          total_amount: totalAmount,
-          currency: "INR",
-          due_date: dueDate ? new Date(dueDate).toISOString() : null
-        })
-      });
-
-      if (!invoiceRes.ok) throw new Error("Failed to create base invoice");
-      const invoiceData = await invoiceRes.json();
-      const invoiceId = invoiceData.data.id;
-
-      // 2. Map through milestones and explicitly POST each one
-      const milestonePromises = milestones.map((ms, idx) => {
-        return fetch(`${import.meta.env.VITE_API_URL}/api/v1/milestones/`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            invoice_id: invoiceId,
-            title: ms.title,
-            amount: parseFloat(ms.amount),
-            order: idx + 1
-          })
-        });
-      });
-
-      await Promise.all(milestonePromises);
-
-      // Redirect back to list
+      const amounts = milestones.map(ms => toPaise(ms.amount));
+      await apiFetch('/invoices/project', {getToken, method:'POST', body:{
+        title, description:description || null, total_amount:fromPaise(amounts.reduce((a,b) => a+b,0)), currency:'INR',
+        due_date:dueDate ? new Date(dueDate).toISOString() : null,
+        milestones:milestones.map((ms,index) => ({title:ms.title, amount:fromPaise(amounts[index])}))
+      }});
       navigate('/invoices');
 
     } catch (err) {

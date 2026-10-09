@@ -43,6 +43,9 @@ class Dispute(Base):
         default=DisputeStatus.open,
     )
 
+    evidence_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     # Admin resolution notes
     admin_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     resolved_by_id: Mapped[uuid.UUID | None] = mapped_column(

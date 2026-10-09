@@ -1,207 +1,298 @@
-import urllib.request
-import json
-import uuid
-import sys
-from typing import Any
-from datetime import datetime, timedelta, timezone
+"""Clerk session verification. No application-level test identities or token bypasses."""
 
-from jose import JWTError, jwt
-from fastapi import HTTPException, status, Depends
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+import json
+import threading
+import time
+import urllib.request
+from urllib.parse import urlsplit
+
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+import jwt
+from jwt import InvalidTokenError as JWTError
+import bcrypt
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import get_db
 
-# ─── Password Validation (Kept for backwards compat if needed) ───
-from passlib.context import CryptContext
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    """New bcrypt hashes reject >72 bytes instead of silently truncating."""
+    raw = password.encode("utf-8")
+    if len(raw) > 72 or b"\x00" in raw:
+        raise ValueError("Password must be at most 72 UTF-8 bytes and contain no NUL")
+    return bcrypt.hashpw(raw, bcrypt.gensalt(rounds=12)).decode("ascii")
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
-
-
-# ─── Clerk JWT Verification ─────────────────────────────────────────────────
-
-# TTL-based JWKS cache: {issuer: {"keys": ..., "fetched_at": timestamp}}
-# Keys are re-fetched every 5 minutes to handle Clerk key rotations gracefully.
-_JWKS_CACHE: dict[str, dict] = {}
-_JWKS_TTL_SECONDS = 300  # 5 minutes
-
-def get_jwks(issuer: str) -> dict:
-    """
-    Fetches the Clerk JWKS with TTL-based caching (5 min) and a 5-second timeout.
-    Raises HTTPException 500 if keys cannot be fetched.
-    """
-    now = datetime.now(timezone.utc).timestamp()
-    cached = _JWKS_CACHE.get(issuer)
-    if cached and (now - cached["fetched_at"]) < _JWKS_TTL_SECONDS:
-        return cached["keys"]
-
+    """Preserve Passlib bcrypt's historical 72-byte truncation for stored hashes."""
     try:
-        jwks_url = f"{issuer}/.well-known/jwks.json"
-        req = urllib.request.Request(jwks_url)
-        with urllib.request.urlopen(req, timeout=5) as response:
-            jwks = json.loads(response.read().decode())
-            _JWKS_CACHE[issuer] = {"keys": jwks, "fetched_at": now}
-            return jwks
-    except Exception:
-        # If we have stale cached keys, return them rather than failing auth entirely
-        if cached:
-            return cached["keys"]
-        raise HTTPException(status_code=500, detail="Authentication service temporarily unavailable")
+        raw = plain_password.encode("utf-8")
+        if b"\x00" in raw:
+            return False
+        return bcrypt.checkpw(raw[:72], hashed_password.encode("ascii"))
+    except (ValueError, TypeError, UnicodeError):
+        return False
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("JWKS redirects are not permitted")
+
+
+# One bounded cache for the configured trust domain, never keyed by token input.
+_JWKS_CACHE: dict = {}
+_JWKS_LOCK = threading.Lock()
+_MAX_JWKS_BYTES = 65536
+
+
+def _invalid_token():
+    return HTTPException(
+        401, "Invalid or expired token", headers={"WWW-Authenticate": "Bearer"}
+    )
+
+
+def _trust_configuration():
+    issuer = settings.CLERK_ISSUER
+    url = settings.CLERK_JWKS_URL
+    parsed = urlsplit(issuer)
+    parties = [
+        p.strip() for p in settings.CLERK_AUTHORIZED_PARTIES.split(",") if p.strip()
+    ]
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+        or parsed.path not in ("",)
+        or url != issuer + "/.well-known/jwks.json"
+        or not parties
+    ):
+        raise HTTPException(503, "Clerk authentication is not configured")
+    return issuer, url, parties
+
+
+def _fetch_jwks(url: str) -> dict:
+    # Fixed, configured URL, no redirects and a bounded response/read timeout.
+    opener = urllib.request.build_opener(_NoRedirect())
+    with opener.open(urllib.request.Request(url), timeout=5) as response:
+        raw = response.read(_MAX_JWKS_BYTES + 1)
+    if len(raw) > _MAX_JWKS_BYTES:
+        raise ValueError("JWKS response too large")
+    data = json.loads(raw)
+    keys = data.get("keys")
+    if not isinstance(keys, list) or not 1 <= len(keys) <= 32:
+        raise ValueError("Invalid JWKS")
+    valid = {}
+    for key in keys:
+        if (
+            isinstance(key, dict)
+            and key.get("kty") == "RSA"
+            and key.get("use", "sig") == "sig"
+            and key.get("alg", "RS256") == "RS256"
+            and isinstance(key.get("kid"), str)
+            and key["kid"]
+            and isinstance(key.get("n"), str)
+            and isinstance(key.get("e"), str)
+            and "d" not in key
+        ):
+            if key["kid"] in valid:
+                raise ValueError("Duplicate JWKS key ID")
+            valid[key["kid"]] = key
+    if not valid:
+        raise ValueError("No signing keys")
+    return valid
+
+
+def get_jwks_key(kid: str) -> dict:
+    _, url, _ = _trust_configuration()
+    with _JWKS_LOCK:
+        now = time.monotonic()
+        if _JWKS_CACHE.get("url") != url:
+            _JWKS_CACHE.clear()
+            _JWKS_CACHE.update(url=url, keys={}, expires=0, refresh_after=0)
+        cache = _JWKS_CACHE
+        if now < cache["expires"] and kid in cache["keys"]:
+            return cache["keys"][kid]
+        # Unknown kids can trigger one refresh per cooldown, not one per request.
+        if now >= cache["refresh_after"]:
+            cache["refresh_after"] = now + settings.CLERK_JWKS_REFRESH_SECONDS
+            try:
+                keys = _fetch_jwks(url)
+            except Exception as exc:
+                raise HTTPException(
+                    503, "Authentication keys temporarily unavailable"
+                ) from exc
+            cache.update(keys=keys, expires=now + settings.CLERK_JWKS_TTL_SECONDS)
+        if now >= cache["expires"]:
+            raise HTTPException(503, "Authentication keys temporarily unavailable")
+        if kid not in cache["keys"]:
+            raise _invalid_token()
+        return cache["keys"][kid]
+
 
 def decode_clerk_token(token: str) -> dict:
-    # Support mock tokens for automated tests and development
-    if token.startswith("test_token_"):
-        parts = token.split("_", 2)
-        identifier = parts[2] if len(parts) > 2 else "user"
-        return {
-            "sub": f"test_clerk_{identifier}",
-            "email": f"{identifier}@example.com",
-            "name": f"Test {identifier.capitalize()}",
-        }
-
     try:
-        unverified_claims = jwt.get_unverified_claims(token)
-        issuer = unverified_claims.get("iss")
-        if not issuer:
-            raise JWTError("Missing issuer in token")
-
-        jwks = get_jwks(issuer)
-
+        if len(token) > 16384:
+            raise JWTError("Token too large")
+        header = jwt.get_unverified_header(token)
+        if (
+            header.get("alg") != "RS256"
+            or header.get("typ") != "JWT"
+            or header.get("crit")
+            or not isinstance(header.get("kid"), str)
+            or not 1 <= len(header["kid"]) <= 256
+        ):
+            raise JWTError("Unsupported token header")
+        issuer, _, parties = _trust_configuration()
+        # This comparison only rejects; unverified input never selects a key URL.
+        if jwt.decode(token, options={"verify_signature": False}).get("iss") != issuer:
+            raise JWTError("Untrusted issuer")
         payload = jwt.decode(
             token,
-            jwks,
+            jwt.PyJWK.from_dict(get_jwks_key(header["kid"]), algorithm="RS256").key,
             algorithms=["RS256"],
-            options={"verify_aud": False}
+            issuer=issuer,
+            audience=settings.CLERK_AUDIENCE or None,
+            options={
+                "require": ["sub", "iss", "exp", "nbf", "iat"]
+                + (["aud"] if settings.CLERK_AUDIENCE else []),
+                "verify_aud": True,
+            },
+            leeway=0,
         )
+        # This service deliberately accepts only browser session v2 tokens.
+        if (
+            type(payload.get("v")) is not int
+            or payload["v"] != 2
+            or not isinstance(payload.get("sid"), str)
+            or not payload["sid"].strip()
+            or not isinstance(payload["sub"], str)
+            or not 1 <= len(payload["sub"].strip()) <= 255
+            or payload.get("azp") not in parties
+        ):
+            raise JWTError("Invalid session claims")
+        for claim in ("exp", "nbf", "iat"):
+            if type(payload[claim]) is not int:
+                raise JWTError("Invalid time claim")
+        now = time.time()
+        if (
+            payload["iat"] > now
+            or payload["nbf"] > now
+            or payload["exp"] <= now
+            or payload["exp"] <= payload["iat"]
+        ):
+            raise JWTError("Invalid token time window")
         return payload
-    except JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
     except HTTPException:
         raise
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    except (JWTError, ValueError, TypeError, KeyError):
+        raise _invalid_token()
 
 
-# ─── FastAPI Dependency ─────────────────────────────────────
 bearer_scheme = HTTPBearer(auto_error=False)
 
-def get_current_user(
+
+def get_auth_claims(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
 ):
-    from app.services.user_service import get_user_by_clerk_id, get_user_by_email
-    from app.models.user import User, UserRole
-    
-    if not credentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    if not credentials or credentials.scheme.lower() != "bearer":
+        raise _invalid_token()
+    return decode_clerk_token(credentials.credentials)
 
-    # 1. Decode Clerk Token
-    payload = decode_clerk_token(credentials.credentials)
-    clerk_id = payload.get("sub")
-    
-    if not clerk_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
 
-    # 2. Extract User Metadata from token
-    clerk_metadata = payload.get("public_metadata") or payload.get("publicMetadata", {})
-    email = payload.get("email") or clerk_metadata.get("email") or f"{clerk_id}@clerk-managed.com"
-    name = payload.get("name") or payload.get("first_name", "Clerk User")
-
-    # 3. Look up user — clerk_id is the PRIMARY identity key
-    user = get_user_by_clerk_id(db, clerk_id)
-
-    if user:
-        # ──────────────────────────────────────────────────────
-        # EXISTING USER — just return them. 
-        # NEVER touch their role. DB is the source of truth.
-        # ──────────────────────────────────────────────────────
-        
-        # Only sync non-sensitive metadata (name/email) if changed
-        dirty = False
-        if user.email != email and email and "@clerk-managed.com" not in email:
-            # Check no other user owns this email already
-            existing_email_user = get_user_by_email(db, email)
-            if not existing_email_user or existing_email_user.id == user.id:
-                user.email = email
-                dirty = True
-        if user.full_name != name and name and name != "Clerk User":
-            user.full_name = name
-            dirty = True
-        
-        if dirty:
-            db.commit()
-            db.refresh(user)
-            
-        if not user.is_active:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User account is inactive")
-        
-        return user
-
-    # 4. NEW USER — first-time login via Clerk
-    #    They get a temporary "client" role. The onboarding page
-    #    lets them pick their real role before they can proceed.
-    #    
-    #    CRITICAL: We also check if a user with this email already
-    #    exists (e.g. created via a different auth method). If so,
-    #    we link the clerk_id to the existing user instead of 
-    #    creating a duplicate.
-    existing_email_user = get_user_by_email(db, email)
-    if existing_email_user:
-        # Link this Clerk identity to the existing DB user
-        existing_email_user.clerk_id = clerk_id
-        if existing_email_user.full_name == "Clerk User" and name != "Clerk User":
-            existing_email_user.full_name = name
-        db.commit()
-        db.refresh(existing_email_user)
-        return existing_email_user
-
-    # 5. Truly new user — create with is_onboarded=False
-    #    Role defaults to "client" but will be overwritten
-    #    during onboarding BEFORE they reach the dashboard.
-    user = User(
-        clerk_id=clerk_id,
-        email=email,
-        full_name=name,
-        role=UserRole.client,      # Temporary — set properly in onboarding
-        is_active=True,
-        is_verified=True,
-        is_onboarded=False,        # Forces onboarding flow
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-
+def ensure_active(user):
+    if user is None or not user.is_active:
+        raise HTTPException(403, "User account is inactive or unavailable")
     return user
 
 
+def resolve_identity(db: Session, payload: dict, *, provision: bool = False):
+    from app.services.user_service import get_user_by_clerk_id, get_user_by_email
+    from app.models.user import User, UserRole
+
+    user = get_user_by_clerk_id(db, payload["sub"])
+    if user:
+        # Check disabled status before any metadata write. DB roles are authoritative.
+        ensure_active(user)
+        if user.role == UserRole.admin:
+            require_recent_mfa(payload, user)
+        return user
+    if not provision:
+        raise _invalid_token()
+    metadata = payload.get("public_metadata") or payload.get("publicMetadata") or {}
+    if not isinstance(metadata, dict):
+        raise _invalid_token()
+    email = (
+        payload.get("email")
+        or metadata.get("email")
+        or f'{payload["sub"]}@clerk-managed.com'
+    )
+    existing = get_user_by_email(db, email)
+    if existing:
+        ensure_active(existing)
+        # Email possession is not proof of ownership of the existing Clerk identity.
+        raise HTTPException(
+            409, "Identity conflict; account linking requires verified recovery"
+        )
+    user = User(
+        clerk_id=payload["sub"],
+        email=email,
+        full_name=payload.get("name") or "Clerk User",
+        role=UserRole.client,
+        is_active=True,
+        is_verified=False,
+        is_onboarded=False,
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Identity conflict; retry authentication")
+    db.refresh(user)
+    return ensure_active(user)
+
+
+def get_current_user(payload=Depends(get_auth_claims), db: Session = Depends(get_db)):
+    return resolve_identity(db, payload)
+
+
+def require_recent_mfa(payload: dict, user):
+    age = payload.get("fva")
+    issued_at = payload.get("iat")
+    if type(issued_at) is not int:
+        raise HTTPException(403, "Recent first and second factor verification required")
+    elapsed_minutes = max(0, (time.time() - issued_at) / 60)
+    if (
+        payload.get("sub") != user.clerk_id
+        or payload.get("v") != 2
+        or "act" in payload
+        or not isinstance(age, list)
+        or len(age) != 2
+        or any(
+            type(a) is not int
+            or not 0 <= a
+            or a + elapsed_minutes > settings.ADMIN_MAX_FACTOR_AGE_MINUTES
+            for a in age
+        )
+    ):
+        raise HTTPException(403, "Recent first and second factor verification required")
+
+
 def require_role(*roles):
-    """
-    Role-based access control dependency factory.
-    Usage: Depends(require_role("admin")) or Depends(require_role("admin", "client"))
-    """
-    def role_checker(current_user=Depends(get_current_user)):
+    def role_checker(
+        current_user=Depends(get_current_user), payload=Depends(get_auth_claims)
+    ):
+        ensure_active(current_user)
         if current_user.role.value not in roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Access restricted to: {', '.join(roles)}",
-            )
+            raise HTTPException(403, "Access restricted")
+        if current_user.role.value == "admin":
+            require_recent_mfa(payload, current_user)
         return current_user
+
     return role_checker

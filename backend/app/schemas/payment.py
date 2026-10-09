@@ -1,3 +1,5 @@
+from app.core.amounts import Amount, INR
+from app.schemas.command import CommandModel
 import uuid
 from datetime import datetime
 from pydantic import BaseModel
@@ -5,10 +7,10 @@ from app.models.payment import PaymentType, PaymentStatus
 
 
 # ─── Create Razorpay Order (client initiates payment) ───────
-class PaymentOrderCreate(BaseModel):
+class PaymentOrderCreate(CommandModel):
     invoice_id: uuid.UUID
-    amount: float
-    currency: str = "INR"
+    amount: Amount
+    currency: INR = "INR"
 
 
 # ─── Razorpay Order Response (returned to frontend) ─────────
@@ -17,10 +19,12 @@ class PaymentOrderResponse(BaseModel):
     amount: float
     currency: str
     payment_id: uuid.UUID  # Our internal payment record ID
+    amount_paise: int
+    razorpay_key_id: str
 
 
 # ─── Verify Payment (frontend sends back after Razorpay success) ─
-class PaymentVerify(BaseModel):
+class PaymentVerify(CommandModel):
     razorpay_order_id: str
     razorpay_payment_id: str
     razorpay_signature: str

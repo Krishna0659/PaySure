@@ -1,0 +1,132 @@
+PaySure plain text implementation report
+
+
+
+Prepared on 8 October 2026.
+
+
+
+The project is safer than the original audited version, but it is not approved for real money. The code now blocks the demonstrated authentication and authorization shortcuts, uses atomic journal accounting and supports recoverable financial workflows. Real payment-partner integration, legal/accounting approvals and deployed operational evidence are still required.
+
+
+
+Results: 333 backend tests passed. Seven frontend tests passed. Lint and production build passed. Seven browser scenarios passed. Python and JavaScript scans found zero known vulnerabilities. The encrypted restore preserved all fixture rows with zero money drift.
+
+
+
+Step 1 Identity and unsafe money entry points
+
+IMPLEMENTED AND LOCALLY VERIFIED.
+
+Application authentication accepts only configured Clerk v2 RS256 sessions from a fixed issuer and JWKS URL. The verifier enforces signature, subject, issuer, expiration, applicable audience/authorized party and time claims. Its key cache expires and refreshes under a cooldown. Test identities live in dependency overrides or test-owned signed-key fixtures. Email alone cannot link accounts; disabled identities are rejected over HTTP, WebSockets and linking paths.
+
+Actual Clerk tenant configuration, partner operating-model approval and privileged-account enrollment remain external launch gates.
+
+
+
+Step 2 Database dependency and CI baseline
+
+IMPLEMENTED AND LOCALLY VERIFIED.
+
+Forward-only migrations add submission notes, the resolved dispute state, application uniqueness and model constraints. Duplicate legacy applications abort with actionable diagnostics before a constraint is added; no financial rows are discarded. Empty PostgreSQL installation and representative previous-schema upgrades compare ORM metadata and preserve seeded records.
+
+The clean local locked install passes the full suite. Remote GitHub CI execution is UNVERIFIED; CI configuration is provided, not reported as having run remotely.
+
+
+
+Step 3 Ownership and explicit transitions
+
+IMPLEMENTED AND LOCALLY VERIFIED.
+
+Routes and business commands share authoritative database role/participant checks. Invoice-first row locking serializes nested state changes. Strict input schemas reject privileged fields and unexpected data. Public marketplace responses use a narrow allowlist rather than private invoice serialization. Funded terms and assignments are binding; supported amendments require both parties.
+
+Financial amount/participant changes are deliberately not available as arbitrary funded edits. Future contract-changing amendments need a separately approved implementation.
+
+
+
+Step 4 Atomic financial accounting
+
+IMPLEMENTED AND LOCALLY VERIFIED.
+
+Bounded exact decimal input becomes integer paise; INR is the only supported currency. An append-only double-entry journal records signed postings, currency, references and fingerprinted idempotency keys. Deferred PostgreSQL constraints reject unbalanced commits and protected-account overdrafts; clearing/loss accounts have separate rules.
+
+Any actual legacy balance must be reconciled against external evidence before an audited import or correction. No blanket backfill or production reconciliation has been performed.
+
+
+
+Step 5 Recoverable checkout capture and webhook processing
+
+IMPLEMENTED AND LOCALLY VERIFIED.
+
+Payment attempts persist before network requests. Orders derive payer, amount, currency and invoice from server state. Checkout binds the stored order to constant-time HMAC verification and authenticated provider capture evidence. One provider payment cannot fund multiple obligations; invalid replays cannot downgrade a captured record.
+
+Four controlled callback/webhook schedules pass. Real Razorpay TEST credentials and recorded external integration results are absent; test-owned transport evidence is not provider certification.
+
+
+
+Step 6 Disputes cancellation and partial settlement
+
+IMPLEMENTED LOCALLY WITH POLICY GATES.
+
+Both dispute entry points create a visible case and freeze its allocation atomically. Both parties can submit evidence. Immutable decisions record adjudicator, reason, evidence, complete release/refund allocation and operation key. Appeals append history without reopening a paid obligation. Dispute opening and release serialize with one valid outcome.
+
+Deadline values are explicit defaults, not externally approved legal terms. Staffed adjudication, appeal handling and binding contractual approval remain launch blockers.
+
+
+
+Step 7 Durable deadlines and notifications
+
+IMPLEMENTED AND LOCALLY VERIFIED.
+
+Optional automatic approval requires versioned acceptance by both parties. Its 24-hour clock starts only when the client explicitly acknowledges the submission notification in the app; queued or provider-accepted email cannot start it. Persistent jobs claim atomically, lease, recover, retry and fence stale workers.
+
+Actual SendGrid delivery, sender domain setup and production job scheduling/alert routing are UNVERIFIED. Unknown delivery never silently starts a contractual deadline.
+
+
+
+Step 8 Provider settlement refunds and reconciliation
+
+PARTIAL WITH LIVE OPERATIONS BLOCKED.
+
+The Route adapter supports provider-held beneficiary references, verification/cooling-off checks, MFA, limits and risk holds. Persistent transfer/refund intents reserve project-specific entitlement and distinguish reserved, sending, pending, unknown, succeeded, failed and reversed outcomes. A timeout preserves the reservation; reconciliation retrieves the original operation before retry.
+
+Partner operating model and actual KYC/Route field semantics are unapproved. Real TEST integration, bank-settlement reports, comprehensive fee/tax reconciliation, transfer-reversal orchestration certification and audited repair commands remain incomplete launch gates.
+
+
+
+Step 9 Trustworthy user flows and account protection
+
+IMPLEMENTED LOCALLY WITH EXTERNAL GATES.
+
+Three focused commits cover transaction UX (f96c9e4), communication (02fc131) and account lifecycle (1a78237). Atomic invoice-with-milestones creation preserves input on failure. Checkout waits for server confirmation. Balances separate escrow, earned/refund entitlement, reservations and provider outcomes. Reviews are explicitly client-to-freelancer only; Account/Profile/Settings actions now lead to working account screens.
+
+The seven browser journeys use actual Chromium and production components with isolated test identity/provider boundaries. Real external SSO/hosted checkout, approved privacy retention, fiscal documents and credit notes remain unverified or incomplete.
+
+
+
+Step 10 Deployment recovery and release evidence
+
+LOCAL EVIDENCE COMPLETE STAGING NOT APPROVED.
+
+Production configuration rejects debug, wildcard origin/host/proxy trust, missing shared limits, missing persisted money control and incompatible provider environments. Live enablement requires recorded partner/privacy/tax/contract approvals. Shared quotas fail closed on dependency outage; security headers, explicit OpenAPI visibility, readiness and graceful worker shutdown are implemented.
+
+Actual staging deployment, managed TLS/CSP/provider integration, offsite backup scheduling, production-volume recovery, on-call routing and independent security review remain UNVERIFIED. No controlled live launch is approved.
+
+
+
+What happens next
+
+1. Obtain partner operating-model decision and legal approval; large, external dependency.
+2. Certify actual Route/refund/reversal integration and beneficiary fields in the provider TEST environment; large.
+3. Complete provider settlement/fee/tax report ingestion and audited reconciliation repair commands; large.
+4. Implement approved fiscal invoice/credit-note generation and tax rules; large after accounting decision.
+5. Deploy staging with managed secrets, strict runtime roles, TLS, CSP and exact proxy trust; medium.
+6. Connect alerts to named on-call owners and rehearse pause/investigate/resume; medium.
+7. Schedule encrypted offsite backups and repeat restore at production-like scale; medium.
+8. Approve privacy/contract/retention and dispute staffing policies; large, external dependency.
+9. Independently review security, financial commands, provider adapter and deployment; large.
+10. Reconcile any real legacy data without deleting history, then run a limited launch review; large, data-dependent.
+
+
+
+The full implementation report explains the code, evidence and limits for each step. The evidence report maps every original check. Keep live money off until the release checklist is approved.

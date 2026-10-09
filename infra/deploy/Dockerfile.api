@@ -1,0 +1,13 @@
+FROM python:3.13.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /srv
+COPY backend/requirements-providers.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt
+COPY backend/app ./app
+COPY backend/alembic ./alembic
+COPY backend/alembic.ini ./alembic.ini
+COPY infra/deploy/start-api.sh /srv/start-api.sh
+RUN useradd --uid 10001 --create-home paysure
+USER 10001
+EXPOSE 8000
+CMD ["sh", "/srv/start-api.sh"]

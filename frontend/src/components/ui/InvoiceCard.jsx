@@ -63,7 +63,7 @@ export default function InvoiceCard({ invoice, role, onClick }) {
 
   const otherParty = role === "client" ? invoice.freelancer_name : invoice.client_name;
   const formattedDate = new Date(invoice.created_at).toLocaleDateString();
-  const action = useMemo(() => getInvoiceAction(invoice, role), [invoice.status, role]);
+  const action = useMemo(() => getInvoiceAction(invoice, role), [invoice, role]);
 
   return (
     <motion.div

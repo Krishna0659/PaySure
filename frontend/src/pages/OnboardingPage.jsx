@@ -1,8 +1,9 @@
+import { API_ORIGIN } from '@/lib/config';
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUser, useAuth } from '@clerk/react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { useUserContext } from '../context/UserContext'
+import { motion as Motion, AnimatePresence } from 'framer-motion'
+import { useUserContext } from '../context/user-context'
 
 export default function OnboardingPage() {
   const navigate = useNavigate()
@@ -33,8 +34,8 @@ export default function OnboardingPage() {
 
     try {
       const token = await getToken()
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/users/me`, {
-        method: 'PUT',
+      const res = await fetch(`${API_ORIGIN}/api/v1/users/me/onboarding`, {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
@@ -42,20 +43,19 @@ export default function OnboardingPage() {
         body: JSON.stringify({ 
           full_name: name, 
           phone: phone, 
-          role: role,
-          is_onboarded: true 
+          role: role
         }),
       })
 
       if (res.ok) {
-        // Optimistically update the context so we don't have to reload from APIs
-        setProfile({ ...profile, is_onboarded: true, full_name: name, role: role, phone: phone })
+        const result = await res.json()
+        setProfile(result.data)
         navigate('/dashboard')
       } else {
         const data = await res.json()
-        setError(data?.detail || 'Setup failed. Please try again.')
+        setError(data?.error || data?.detail || 'Setup failed. Please try again.')
       }
-    } catch (err) {
+    } catch {
       setError('Network error. Failed to reach server.')
     } finally {
       setLoading(false)
@@ -103,7 +103,7 @@ export default function OnboardingPage() {
       }} />
 
       {/* Card */}
-      <motion.div
+      <Motion.div
         initial={{ opacity: 0, y: 32, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
@@ -117,7 +117,7 @@ export default function OnboardingPage() {
         }}
       >
         {/* Header */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15, duration: 0.5 }}
@@ -133,7 +133,7 @@ export default function OnboardingPage() {
           <p style={{ fontSize: '0.875rem', color: '#6B7280' }}>
             Let's set up your account in 30 seconds
           </p>
-        </motion.div>
+        </Motion.div>
 
         {/* Form */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -185,7 +185,7 @@ export default function OnboardingPage() {
             }}>I AM A...</label>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               {roles.map(({ id, icon, title, desc }) => (
-                <motion.button
+                <Motion.button
                   key={id}
                   onClick={() => setRole(id)}
                   whileHover={{ scale: 1.02 }}
@@ -204,7 +204,7 @@ export default function OnboardingPage() {
                   }}
                 >
                   {role === id && (
-                    <motion.div
+                    <Motion.div
                       layoutId="roleGlow"
                       style={{
                         position: 'absolute', inset: 0,
@@ -224,7 +224,7 @@ export default function OnboardingPage() {
                     fontSize: '0.75rem', color: '#6B7280',
                     lineHeight: 1.5
                   }}>{desc}</div>
-                </motion.button>
+                </Motion.button>
               ))}
             </div>
           </div>
@@ -232,7 +232,7 @@ export default function OnboardingPage() {
           {/* Error */}
           <AnimatePresence>
             {error && (
-              <motion.div
+              <Motion.div
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
@@ -242,12 +242,12 @@ export default function OnboardingPage() {
                   borderRadius: 8, padding: '10px 14px',
                   fontSize: '0.8rem', color: '#F87171'
                 }}
-              >{error}</motion.div>
+              >{error}</Motion.div>
             )}
           </AnimatePresence>
 
           {/* Submit */}
-          <motion.button
+          <Motion.button
             onClick={handleSubmit}
             disabled={loading}
             whileHover={{ scale: 1.01 }}
@@ -260,9 +260,9 @@ export default function OnboardingPage() {
             }}
           >
             {loading ? 'Saving...' : 'Complete Setup →'}
-          </motion.button>
+          </Motion.button>
         </div>
-      </motion.div>
+      </Motion.div>
     </div>
   )
 }

@@ -8,6 +8,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     """Returns a clean JSON error response for all HTTP exceptions."""
     return JSONResponse(
         status_code=exc.status_code,
+        headers=exc.headers,
         content={
             "success": False,
             "error": exc.detail,

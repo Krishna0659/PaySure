@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useUserContext } from '../../context/UserContext';
+import { useUserContext } from '../../context/user-context';
 import { NAVIGATION_CONFIG } from '../../config/navigation';
 
 const DockItemComponent = ({ item, isHovered, onHover, isActive }) => {

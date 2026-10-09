@@ -26,4 +26,6 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
     },
   },
+  { files: ['tests/browser/clerk.jsx'], rules: { 'react-refresh/only-export-components': 'off' } },
+  { files: ['*.config.js', 'refactor_colors.js', 'tests/**/*.js'], languageOptions: { globals: globals.node } },
 ])

@@ -19,7 +19,7 @@ def get_dashboard_data(db: Session, user: User) -> dict:
     else:
         invoice_query = db.query(Invoice).filter(Invoice.client_id == user.id)
 
-    # 1. Total Earned / Total Paid Out (from captured release payments)
+    # 1. Earned Entitlements / Earned Entitlements (from captured release payments)
     # Get all invoices for user
     user_invoice_ids = [i.id for i in invoice_query.with_entities(Invoice.id).all()]
     
@@ -33,12 +33,11 @@ def get_dashboard_data(db: Session, user: User) -> dict:
     # Let's join: Payment -> Escrow -> Invoice
     from app.models.escrow import Escrow
     
-    released_payments_query = db.query(func.sum(Payment.amount)).join(Escrow).filter(
-        Escrow.invoice_id.in_(user_invoice_ids),
-        Payment.payment_type == PaymentType.release,
-        Payment.status == PaymentStatus.captured
-    )
-    total_released = released_payments_query.scalar() or 0.0
+    from app.models import JournalOperation,JournalPosting
+    from app.services.accounting import project_balance
+    from app.core.amounts import rupees
+    from app.services.financial_view import released_total
+    total_released = rupees(released_total(db,user_invoice_ids))
 
     # 2. Active Projects
     active_invoices_count = invoice_query.filter(
@@ -52,36 +51,23 @@ def get_dashboard_data(db: Session, user: User) -> dict:
         Milestone.status == MilestoneStatus.submitted
     ).count()
 
-    # 4. Escrow Locked / Escrow Balance
-    # Milestones that are funded but not released
-    escrow_locked_query = db.query(func.sum(Milestone.amount)).filter(
-        Milestone.invoice_id.in_(user_invoice_ids),
-        Milestone.status == MilestoneStatus.funded if hasattr(MilestoneStatus, 'funded') else Milestone.status == MilestoneStatus.approved
-    )
-    # The models show milestone status: pending, in_progress, submitted, approved, disputed, released, refunded
-    # Let's count 'approved' and 'in_progress' and 'submitted' if they are under a funded invoice, or simply sum invoice escrow balances
-    escrow_balance_query = db.query(
-        func.sum(Escrow.total_amount - Escrow.released_amount - Escrow.refunded_amount)
-    ).filter(
-        Escrow.invoice_id.in_(user_invoice_ids)
-    )
-    escrow_locked = escrow_balance_query.scalar() or 0.0
+    escrow_locked = rupees(sum(project_balance(db,i) for i in user_invoice_ids))
 
     # Build Stats Array
     stats = []
     if role == UserRole.freelancer:
         stats = [
-            {"label": "Total Earned", "value": format_currency(total_released), "sub": "All time"},
+            {"label": "Earned Entitlements", "value": format_currency(total_released), "sub": "Bank settlement shown separately"},
             {"label": "Active Projects", "value": str(active_invoices_count), "sub": "In progress"},
             {"label": "Pending Approval", "value": str(submitted_milestones_count), "sub": "Awaiting client"},
-            {"label": "Escrow Locked", "value": format_currency(escrow_locked), "sub": "Funds protected"},
+            {"label": "Escrow Locked", "value": format_currency(escrow_locked), "sub": "Verified project allocation"},
         ]
     else:
         stats = [
-            {"label": "Escrow Balance", "value": format_currency(escrow_locked), "sub": "Funds protected"},
+            {"label": "Escrow Balance", "value": format_currency(escrow_locked), "sub": "Verified project allocation"},
             {"label": "Active Projects", "value": str(active_invoices_count), "sub": "In progress"},
             {"label": "Awaiting Approval", "value": str(submitted_milestones_count), "sub": "Work submitted"},
-            {"label": "Total Paid Out", "value": format_currency(total_released), "sub": "All time"},
+            {"label": "Earned Entitlements", "value": format_currency(total_released), "sub": "Bank settlement shown separately"},
         ]
 
     # Get Lists (Latest 5)

@@ -1,9 +1,10 @@
+import { API_ORIGIN } from '@/lib/config';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/react';
 import { Plus, FileText, Search, RefreshCw } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
-import { useUserContext } from '../context/UserContext';
+import { useUserContext } from '../context/user-context';
 import MinimalistDock from '../components/ui/minimal-dock';
 import UserAvatarDropdown from '../components/ui/UserAvatarDropdown';
 import { FadeUp, Badge, EmptyState, SectionCard } from '../features/dashboard/components/DashboardShared';
@@ -27,7 +28,7 @@ export default function InvoicesPage() {
     const fetchInvoices = async () => {
       try {
         const token = await getToken();
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/invoices`, {
+        const res = await fetch(`${API_ORIGIN}/api/v1/invoices`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {
@@ -36,7 +37,7 @@ export default function InvoicesPage() {
         } else {
           if (isMounted) setError("Failed to fetch invoices");
         }
-      } catch (err) {
+      } catch {
         if (isMounted) setError("Network error fetching invoices");
       } finally {
         if (isMounted) setLoading(false);

@@ -1,255 +1,210 @@
 import uuid
 import hmac
 import hashlib
+from decimal import Decimal
 from sqlalchemy.orm import Session
-from fastapi import HTTPException, status
-
-from app.models.payment import Payment, PaymentType, PaymentStatus
-from app.models.escrow import Escrow
-from app.schemas.payment import PaymentOrderCreate, PaymentVerify
+from fastapi import HTTPException
+from app.models import Payment, PaymentType, PaymentStatus, Escrow, Invoice
 from app.core.config import settings
-from app.services.escrow_service import get_escrow_by_invoice, create_escrow, fund_escrow
-from app.schemas.escrow import EscrowCreate
+from app.core.money import require_money_enabled
+from app.core.policy import (
+    actor_user,
+    invoice_for,
+    escrow_for,
+    atomic_command,
+    transition,
+)
+from app.services.escrow_service import _ensure_escrow, fund_escrow
 
 
-def get_razorpay_client():
-    """
-    Lazily initializes the Razorpay client using keys from settings.
-    Returns None if keys are not yet configured (sandbox placeholder).
-    """
-    if (not settings.RAZORPAY_KEY_ID or 
-        not settings.RAZORPAY_KEY_SECRET or
-        settings.RAZORPAY_KEY_ID == "your_razorpay_test_key_id" or
-        settings.RAZORPAY_KEY_SECRET == "your_razorpay_test_key_secret"):
-        return None
+def get_razorpay_client(*, read_only=False):
+    if not read_only:
+        require_money_enabled("payment provider")
+    elif not settings.RAZORPAY_KEY_ID or not settings.RAZORPAY_KEY_SECRET:
+        raise HTTPException(503,"Provider read credentials unavailable")
     try:
         import razorpay
-        return razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
-    except Exception:
-        return None
 
-
-def create_payment_order(db: Session, data: PaymentOrderCreate, client_id: uuid.UUID) -> dict:
-    """
-    Creates a Razorpay order for the invoice total amount.
-    Also creates the escrow record if it doesn't exist yet.
-    Returns the Razorpay order details needed by the frontend.
-    """
-    from app.models.invoice import Invoice
-    invoice = db.query(Invoice).filter(Invoice.id == data.invoice_id).first()
-    if not invoice:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
-
-    # If invoice has an assigned client, only that client can fund it
-    if invoice.client_id and invoice.client_id != client_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not authorized to fund this invoice")
-
-    # Validate amount matches invoice total
-    if float(data.amount) != float(invoice.total_amount):
+        return razorpay.Client(
+            auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET)
+        )
+    except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Payment amount ({data.amount}) does not match invoice total ({invoice.total_amount})",
-        )
+            503, "Razorpay client unavailable; payments disabled"
+        ) from exc
 
-    # Get or create escrow for this invoice
-    try:
-        escrow = get_escrow_by_invoice(db, data.invoice_id)
-    except HTTPException:
-        escrow = create_escrow(db, EscrowCreate(
-            invoice_id=data.invoice_id,
-            total_amount=data.amount,
-            currency=data.currency,
-        ))
 
-    razorpay_client = get_razorpay_client()
+def _order_view(payment):
+    return {"razorpay_order_id": payment.razorpay_order_id, "amount": payment.amount,
+            "currency": payment.currency, "payment_id": payment.id, "amount_paise": int(payment.amount * 100), "razorpay_key_id": settings.RAZORPAY_KEY_ID}
 
-    # If Razorpay not configured, return mock order for development
-    if not razorpay_client:
-        mock_order_id = f"order_mock_{uuid.uuid4().hex[:12]}"
-        payment = Payment(
-            escrow_id=escrow.id,
-            razorpay_order_id=mock_order_id,
-            amount=data.amount,
-            currency=data.currency,
-            payment_type=PaymentType.deposit,
-            status=PaymentStatus.pending,
-            notes="Mock order — Razorpay not configured",
-        )
-        db.add(payment)
-        db.commit()
-        db.refresh(payment)
-        return {
-            "razorpay_order_id": mock_order_id,
-            "amount": data.amount,
-            "currency": data.currency,
-            "payment_id": payment.id,
-        }
 
-    # Real Razorpay order — amount in paise (multiply by 100)
-    order = razorpay_client.order.create({
-        "amount": int(data.amount * 100),
-        "currency": data.currency,
-        "payment_capture": 1,
-    })
-
-    payment = Payment(
-        escrow_id=escrow.id,
-        razorpay_order_id=order["id"],
-        amount=data.amount,
-        currency=data.currency,
-        payment_type=PaymentType.deposit,
-        status=PaymentStatus.pending,
-    )
+@atomic_command
+def _prepare_order(db, data, actor):
+    require_money_enabled("funding", db=db)
+    invoice = invoice_for(db, data.invoice_id, actor, "client", lock=True)
+    if invoice.status != "sent":
+        raise HTTPException(409, "Only sent invoices may start funding")
+    if data.currency != invoice.currency or data.amount != invoice.total_amount:
+        raise HTTPException(400, "Payment terms do not match invoice")
+    from app.core.amounts import paise
+    from app.models import Milestone
+    milestones = db.query(Milestone).filter_by(invoice_id=invoice.id).all()
+    if not milestones or any(m.status != "pending" for m in milestones) or sum(paise(m.amount) for m in milestones) != paise(invoice.total_amount):
+        raise HTTPException(409, "Funding requires a complete matching milestone allocation")
+    escrow = _ensure_escrow(db, invoice)
+    if escrow.status != "created":
+        raise HTTPException(409, "Escrow is already funded or closed")
+    existing = db.query(Payment).filter_by(escrow_id=escrow.id, payment_type=PaymentType.deposit).first()
+    if existing:
+        if existing.razorpay_order_id and existing.provider_scope == settings.RAZORPAY_KEY_ID:
+            return {"existing": _order_view(existing)}
+        raise HTTPException(409, "Existing payment attempt requires reconciliation; do not recharge")
+    payment = Payment(escrow_id=escrow.id, amount=invoice.total_amount, currency=invoice.currency,
+        payment_type=PaymentType.deposit, status=PaymentStatus.pending,
+        payer_id=invoice.client_id, provider_scope=settings.RAZORPAY_KEY_ID, attempt_state="creating")
     db.add(payment)
-    db.commit()
-    db.refresh(payment)
-
-    return {
-        "razorpay_order_id": order["id"],
-        "amount": data.amount,
-        "currency": data.currency,
-        "payment_id": payment.id,
-    }
+    db.flush()
+    return {"payment_id": payment.id, "invoice_id": invoice.id,
+            "payload": {"amount": paise(invoice.total_amount), "currency": "INR", "receipt": payment.id.hex,
+                        "notes": {"invoice_id": str(invoice.id), "payer_id": str(invoice.client_id)}}}
 
 
-def verify_payment(db: Session, data: PaymentVerify) -> Payment:
-    """
-    Verifies Razorpay payment signature to prevent tampering.
-    On success, marks payment as captured and funds the escrow.
-    """
-    payment = db.query(Payment).filter(Payment.id == data.payment_id).first()
+@atomic_command
+def _store_order(db, payment_id, invoice_id, actor, order=None):
+    invoice_for(db, invoice_id, actor, "client", lock=True)
+    payment = db.get(Payment, payment_id, populate_existing=True)
+    if order is None:
+        payment.attempt_state = "unknown"
+        return None
+    from app.core.amounts import paise
+    if not isinstance(order.get('id'), str) or not order['id'].startswith('order_') or order.get('amount') != paise(payment.amount) or order.get('currency') != payment.currency or order.get('receipt') != payment.id.hex:
+        payment.attempt_state = "unknown"
+        return None
+    if payment.razorpay_order_id not in (None, order['id']):
+        raise HTTPException(409, "Conflicting provider order")
+    payment.razorpay_order_id = order['id']
+    payment.attempt_state = "ready"
+    return _order_view(payment)
+
+
+def create_payment_order(db, data, *, actor=None):
+    provider = get_razorpay_client()
+    prepared = _prepare_order(db, data, actor)
+    if 'existing' in prepared:
+        return prepared['existing']
+    # The durable attempt is committed before the external request. No DB locks
+    # or Session transaction remain open across the provider network call.
+    try:
+        order = provider.order.create(prepared['payload'])
+    except Exception as exc:
+        _store_order(db, prepared['payment_id'], prepared['invoice_id'], actor)
+        raise HTTPException(503, "Order outcome unknown; reconciliation required") from exc
+    result = _store_order(db, prepared['payment_id'], prepared['invoice_id'], actor, order)
+    if result is None:
+        raise HTTPException(503, "Unverified order response; reconciliation required")
+    return result
+
+
+def reconcile_order(db, payment_id, *, actor=None):
+    payment = db.get(Payment, payment_id)
     if not payment:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment record not found")
+        raise HTTPException(404, "Payment not found")
+    invoice_id = payment.escrow.invoice_id
+    invoice_for(db, invoice_id, actor, "client")
+    receipt = payment.id.hex
+    db.rollback()
+    # Receipt is unique. Zero/multiple matches NEVER authorize another create.
+    response = get_razorpay_client().order.all({'receipt': receipt, 'count': 100})
+    orders = [o for o in response.get('items', []) if o.get('receipt') == receipt]
+    if len(orders) != 1:
+        raise HTTPException(409, "Ambiguous order outcome remains held for investigation")
+    return _store_order(db, payment_id, invoice_id, actor, orders[0])
 
-    # Signature verification using HMAC-SHA256
-    body = f"{data.razorpay_order_id}|{data.razorpay_payment_id}"
-    expected_signature = hmac.new(
-        settings.RAZORPAY_KEY_SECRET.encode(),
-        body.encode(),
-        hashlib.sha256,
-    ).hexdigest()
 
-    # Skip verification in dev if using mock orders
-    is_mock = payment.notes and "Mock order" in payment.notes
+def _verified_binding(db, data, actor, *, lock=False):
+    invoice_id = db.query(Escrow.invoice_id).join(Payment).filter(Payment.id == data.payment_id).scalar()
+    if invoice_id is None:
+        raise HTTPException(404, "Payment record not found")
+    invoice = invoice_for(db, invoice_id, actor, "client", lock=lock)
+    payment = db.query(Payment).filter_by(id=data.payment_id).populate_existing().one()
+    if payment.payer_id not in (None, invoice.client_id) or payment.provider_scope not in ('legacy', settings.RAZORPAY_KEY_ID):
+        raise HTTPException(403, "Payment payer or provider scope mismatch")
+    if payment.razorpay_order_id != data.razorpay_order_id or not payment.razorpay_order_id or payment.razorpay_order_id.startswith('order_mock_') or (payment.notes and 'Mock order' in payment.notes):
+        raise HTTPException(400, "Payment order mismatch or unsupported legacy mock order")
+    expected = hmac.new(settings.RAZORPAY_KEY_SECRET.encode(), f"{payment.razorpay_order_id}|{data.razorpay_payment_id}".encode(), hashlib.sha256).hexdigest()
+    if not data.razorpay_signature.isascii() or not hmac.compare_digest(expected, data.razorpay_signature):
+        raise HTTPException(400, "Payment signature verification failed")
+    return payment, invoice
 
-    if not is_mock and expected_signature != data.razorpay_signature:
-        payment.status = PaymentStatus.failed
-        db.commit()
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Payment signature verification failed")
 
-    # Mark payment as captured
+def verify_payment(db, data, *, actor=None):
+    require_money_enabled("capture", db=db)
+    _verified_binding(db, data, actor)
+    db.rollback()  # release the authorization read transaction before network IO
+    try:
+        captured = get_razorpay_client().payment.fetch(data.razorpay_payment_id)
+    except Exception as exc:
+        raise HTTPException(503, "Unable to confirm provider capture") from exc
+    return _apply_capture(db, data, captured, actor)
+
+
+@atomic_command
+def _apply_capture(db, data, captured, actor):
+    require_money_enabled("capture", db=db)
+    payment, invoice = _verified_binding(db, data, actor, lock=True)
+    if captured.get('id') != data.razorpay_payment_id:
+        raise HTTPException(400, "Provider payment ID mismatch")
+    validate_capture(payment, captured)
+    if payment.status == PaymentStatus.captured:
+        if payment.razorpay_payment_id != data.razorpay_payment_id:
+            raise HTTPException(409, "Conflicting provider payment")
+        return payment
+    if invoice.status != 'sent':
+        raise HTTPException(409, "Invoice cannot accept a new capture")
+    transition(payment, 'payment.capture', PaymentStatus.captured)
     payment.razorpay_payment_id = data.razorpay_payment_id
-    payment.razorpay_signature = data.razorpay_signature
-    payment.status = PaymentStatus.captured
-
-    db.commit()
-
-    # Fund the escrow — activates the project
-    fund_escrow(db, payment.escrow.invoice_id)
-
-    db.refresh(payment)
+    payment.attempt_state = 'captured'
+    db.flush()
+    fund_escrow(db, invoice.id, actor=actor, payment_id=payment.id)
     return payment
 
 
-def get_payments_for_escrow(db: Session, escrow_id: uuid.UUID) -> list[Payment]:
-    """Returns all payment records linked to an escrow — for audit trail."""
+def validate_capture(payment: Payment, entity: dict) -> None:
+    if (
+        not entity.get("id")
+        or entity.get("order_id") != payment.razorpay_order_id
+        or entity.get("status") != "captured"
+        or entity.get("captured") is not True
+        or type(entity.get("amount")) is not int
+        or entity["amount"] != int(Decimal(str(payment.amount)) * 100)
+        or entity.get("currency") != payment.currency
+        or payment.razorpay_order_id.startswith("order_mock_")
+        or (payment.notes and "Mock order" in payment.notes)
+    ):
+        raise HTTPException(400, "Provider capture does not match the stored payment")
+
+
+def get_payments_for_escrow(db, escrow_id, *, actor=None):
+    escrow_for(db, escrow_id, actor)
     return db.query(Payment).filter(Payment.escrow_id == escrow_id).all()
 
 
-def get_wallet_summary(db: Session, user_id: uuid.UUID) -> dict:
-    """
-    Returns aggregated wallet/financial data for a user.
-    Client sees: total deposited, total locked, total released.
-    Freelancer sees: total earned, in escrow, released payments.
-    Works by aggregating across all escrow and payment records tied to the user.
-    """
-    from app.models.invoice import Invoice
-    from app.models.escrow import Escrow
-    from app.models.user import User, UserRole
+def get_wallet_summary(db: Session, user_id: uuid.UUID, *, actor=None) -> dict:
+    from app.services.financial_view import user_view
+    from app.models import Invoice, Escrow, JournalOperation, JournalPosting
+    from app.core.amounts import rupees
     from sqlalchemy import func
-
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
-        return {}
-
-    if user.role == UserRole.client:
-        # Client: their funded escrows
-        funded_escrows = (
-            db.query(Escrow)
-            .join(Invoice, Invoice.id == Escrow.invoice_id)
-            .filter(Invoice.client_id == user_id)
-            .all()
-        )
-
-        total_deposited = sum(float(e.total_amount) for e in funded_escrows if e.status != "created")
-        total_released = sum(float(e.released_amount) for e in funded_escrows)
-        total_refunded = sum(float(e.refunded_amount) for e in funded_escrows)
-        locked = total_deposited - total_released - total_refunded
-
-        # Transaction history: payments on client's escrows
-        escrow_ids = [e.id for e in funded_escrows]
-        transactions = []
-        if escrow_ids:
-            transactions = (
-                db.query(Payment)
-                .filter(Payment.escrow_id.in_(escrow_ids))
-                .order_by(Payment.created_at.desc())
-                .all()
-            )
-
-        return {
-            "role": "client",
-            "total_deposited": round(total_deposited, 2),
-            "locked_in_escrow": round(max(locked, 0.0), 2),
-            "total_released": round(total_released, 2),
-            "total_refunded": round(total_refunded, 2),
-            "transactions": transactions,
-        }
-
-    else:
-        # Freelancer: invoices where they are the freelancer
-        invoices = (
-            db.query(Invoice)
-            .filter(Invoice.freelancer_id == user_id)
-            .all()
-        )
-
-        from app.models.milestone import Milestone, MilestoneStatus
-
-        total_earned = 0.0
-        in_escrow = 0.0
-        total_released = 0.0
-
-        for inv in invoices:
-            milestones = db.query(Milestone).filter(Milestone.invoice_id == inv.id).all()
-            for m in milestones:
-                if m.status == MilestoneStatus.released:
-                    total_earned += float(m.amount)
-                    total_released += float(m.amount)
-                elif m.status in [MilestoneStatus.in_progress, MilestoneStatus.submitted, MilestoneStatus.approved]:
-                    in_escrow += float(m.amount)
-
-        # Transaction history: escrow releases on freelancer's invoices
-        invoice_ids = [inv.id for inv in invoices]
-        transactions = []
-        if invoice_ids:
-            escrows = db.query(Escrow).filter(Escrow.invoice_id.in_(invoice_ids)).all()
-            escrow_ids = [e.id for e in escrows]
-            if escrow_ids:
-                transactions = (
-                    db.query(Payment)
-                    .filter(
-                        Payment.escrow_id.in_(escrow_ids),
-                        Payment.payment_type == PaymentType.release,
-                    )
-                    .order_by(Payment.created_at.desc())
-                    .all()
-                )
-
-        return {
-            "role": "freelancer",
-            "total_earned": round(total_earned, 2),
-            "in_escrow": round(in_escrow, 2),
-            "total_released": round(total_released, 2),
-            "transactions": transactions,
-        }
+    user = actor_user(db, actor)
+    if user.id != user_id:
+        raise HTTPException(403, "Not authorized for this summary")
+    view = user_view(db, actor=actor)
+    ids = [item['invoice_id'] for item in view['projects']]
+    from app.services.financial_view import released_total
+    released = released_total(db, ids)
+    transactions = db.query(Payment).join(Escrow, Escrow.id == Payment.escrow_id).filter(Escrow.invoice_id.in_(ids)).order_by(Payment.created_at.desc()).all()
+    return {'role': user.role.value, 'total_deposited': rupees(sum(i['funded_paise'] for i in view['projects'])),
+            'locked_in_escrow': rupees(view['escrow_paise']), 'in_escrow': rupees(view['escrow_paise']),
+            'total_released': rupees(int(released)), 'total_earned': rupees(view['earned_available_paise']),
+            'total_refunded': rupees(view['refund_entitlement_paise']), 'bank_credit': 'UNVERIFIED',
+            'transactions': transactions}

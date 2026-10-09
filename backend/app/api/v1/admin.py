@@ -33,10 +33,8 @@ def get_platform_stats(
     open_disputes = db.query(func.count(Dispute.id)).filter(Dispute.status == DisputeStatus.open).scalar()
     review_disputes = db.query(func.count(Dispute.id)).filter(Dispute.status == DisputeStatus.under_review).scalar()
 
-    total_volume = db.query(func.sum(Payment.amount)).filter(
-        Payment.status == PaymentStatus.captured,
-        Payment.payment_type == PaymentType.deposit,
-    ).scalar() or 0
+    from app.models import JournalOperation, JournalPosting
+    total_volume = -(db.query(func.coalesce(func.sum(JournalPosting.amount_paise),0)).join(JournalOperation).filter(JournalOperation.operation_key.like('capture:%'),JournalPosting.account_key=='clearing:razorpay').scalar()) / 100
 
     return success_response(data={
         "total_users": total_users,
@@ -104,7 +102,12 @@ def get_activity_log(
     recent_disputes = db.query(Dispute).order_by(desc(Dispute.created_at)).limit(limit).all()
     recent_payments = db.query(Payment).order_by(desc(Payment.created_at)).limit(limit).all()
 
+    from app.models.security_event import SecurityEvent
+    events = db.query(SecurityEvent).order_by(SecurityEvent.created_at.desc()).limit(limit).all()
     return success_response(data={
+        "security_events": [{"id": e.id, "action": e.action, "actor": e.actor,
+                             "target_id": e.target_id, "reason": e.reason,
+                             "created_at": e.created_at} for e in events],
         "recent_disputes": [DisputeResponse.model_validate(d) for d in recent_disputes],
         "recent_payments": [PaymentResponse.model_validate(p) for p in recent_payments],
     })

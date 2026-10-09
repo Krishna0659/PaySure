@@ -1,0 +1,77 @@
+{
+  "delivery_status": "UNVERIFIED: connect to deployed monitoring and on-call routing",
+  "alerts": [
+    {
+      "metric": "unbalanced_operations",
+      "threshold": 0,
+      "owner": "Engineering on-call",
+      "action": "Pause money; preserve evidence; investigate journal integrity"
+    },
+    {
+      "metric": "negative_protected_accounts",
+      "threshold": 0,
+      "owner": "Engineering on-call",
+      "action": "Pause money; reconcile protected account"
+    },
+    {
+      "metric": "escrow_state_drift",
+      "threshold": 0,
+      "owner": "Finance operations",
+      "action": "Pause money; compare allocations and journal"
+    },
+    {
+      "metric": "reconciliation_open",
+      "threshold": 0,
+      "owner": "Finance operations",
+      "action": "Pause affected operations; retrieve provider evidence"
+    },
+    {
+      "metric": "aged_settlements",
+      "threshold": 0,
+      "owner": "Payment operations",
+      "action": "Reconcile; do not blindly resend"
+    },
+    {
+      "metric": "aged_payments",
+      "threshold": 0,
+      "owner": "Payment operations",
+      "action": "Reconcile stored order by reference"
+    },
+    {
+      "metric": "notification_failures",
+      "threshold": 0,
+      "owner": "Customer operations",
+      "action": "Restore delivery; keep unacknowledged deadlines held"
+    },
+    {
+      "metric": "job_failures",
+      "threshold": 0,
+      "owner": "Engineering on-call",
+      "action": "Investigate failed leased work"
+    },
+    {
+      "metric": "inbox_quarantine",
+      "threshold": 0,
+      "owner": "Payment operations",
+      "action": "Investigate signed event; do not discard"
+    },
+    {
+      "metric": "active_risk_holds",
+      "threshold": 0,
+      "owner": "Risk operations",
+      "action": "Review chargeback or suspicious activity"
+    },
+    {
+      "metric": "recent_privilege_events",
+      "threshold": 0,
+      "owner": "Security owner",
+      "action": "Verify authorized ticket"
+    },
+    {
+      "metric": "healthy_workers",
+      "minimum": 1,
+      "owner": "Engineering on-call",
+      "action": "Restart worker; confirm leased work recovery"
+    }
+  ]
+}

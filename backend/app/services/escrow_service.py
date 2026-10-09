@@ -1,207 +1,202 @@
-import uuid
+from app.core.amounts import paise, rupees
+from app.services.accounting import project_balance
 from datetime import datetime, timezone
-from sqlalchemy.orm import Session
-from fastapi import HTTPException, status
-
-from app.models.escrow import Escrow, EscrowStatus
-from app.models.milestone import Milestone, MilestoneStatus
-from app.models.invoice import Invoice, InvoiceStatus
-from app.schemas.escrow import EscrowCreate
-
-
-def get_escrow_by_invoice(db: Session, invoice_id: uuid.UUID) -> Escrow:
-    """Fetches the escrow record linked to a specific invoice."""
-    escrow = db.query(Escrow).filter(Escrow.invoice_id == invoice_id).first()
-    if not escrow:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Escrow not found for this invoice")
-    return escrow
-
-
-def get_escrow_by_id(db: Session, escrow_id: uuid.UUID) -> Escrow:
-    """Fetches escrow by its own UUID."""
-    escrow = db.query(Escrow).filter(Escrow.id == escrow_id).first()
-    if not escrow:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Escrow not found")
-    return escrow
+from fastapi import HTTPException
+from app.core.money import require_money_enabled
+from app.core.policy import (
+    invoice_for,
+    milestone_for,
+    escrow_for,
+    atomic_command,
+    authorize,
+    require_active_project,
+    transition,
+    require_admin,
+)
+from app.models import (
+    Escrow,
+    EscrowStatus,
+    InvoiceStatus,
+    Milestone,
+    MilestoneStatus,
+    Payment,
+    PaymentStatus,
+)
 
 
-def create_escrow(db: Session, data: EscrowCreate) -> Escrow:
-    """
-    Creates an escrow record for an invoice.
-    Called internally when client initiates payment — not directly by API.
-    """
-    # Prevent duplicate escrow records for the same invoice
-    existing = db.query(Escrow).filter(Escrow.invoice_id == data.invoice_id).first()
-    if existing:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Escrow already exists for this invoice")
-
-    escrow = Escrow(
-        invoice_id=data.invoice_id,
-        total_amount=data.total_amount,
-        currency=data.currency,
-        status=EscrowStatus.created,
-    )
-    db.add(escrow)
-    db.commit()
-    db.refresh(escrow)
-    return escrow
+def get_escrow_by_invoice(db, invoice_id, *, actor=None):
+    invoice = invoice_for(db, invoice_id, actor)
+    if invoice.escrow is None:
+        raise HTTPException(404, "Escrow not found for this invoice")
+    return invoice.escrow
 
 
-def fund_escrow(db: Session, invoice_id: uuid.UUID) -> Escrow:
-    """
-    Marks escrow as FUNDED after payment is verified.
-    Also transitions the invoice to IN_PROGRESS state and locks funds in wallet.
-    """
-    escrow = get_escrow_by_invoice(db, invoice_id)
-    invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+def get_escrow_by_id(db, escrow_id, *, actor=None):
+    return escrow_for(db, escrow_id, actor)
 
-    if escrow.status != EscrowStatus.created:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Escrow already funded")
 
-    escrow.status = EscrowStatus.funded
-    escrow.funded_at = datetime.now(timezone.utc)
-
-    if invoice.freelancer_id:
-        # Direct project with assigned freelancer — starts immediately
-        invoice.status = InvoiceStatus.in_progress
-        first_milestone = (
-            db.query(Milestone)
-            .filter(
-                Milestone.invoice_id == invoice_id,
-                Milestone.status == MilestoneStatus.pending,
-            )
-            .order_by(Milestone.order)
-            .first()
+def _ensure_escrow(db, invoice):
+    escrow = db.query(Escrow).filter(Escrow.invoice_id == invoice.id).first()
+    if escrow is None:
+        escrow = Escrow(
+            invoice_id=invoice.id,
+            total_amount=invoice.total_amount,
+            currency=invoice.currency,
+            status=EscrowStatus.created,
         )
-        if first_milestone:
-            first_milestone.status = MilestoneStatus.in_progress
-    else:
-        # Open job post waiting for freelancer application acceptance
-        invoice.status = InvoiceStatus.funded
-
-    db.commit()
-    db.refresh(escrow)
-
-    # Lock funds in client wallet (wallet balance → escrow_balance)
-    try:
-        from app.services.wallet_service import lock_funds_for_project
-        if invoice.client_id:
-            lock_funds_for_project(db, invoice.client_id, float(escrow.total_amount), invoice_id)
-    except Exception:
-        pass  # Wallet update failure must not block the escrow flow
-
-    try:
-        from app.services.email_service import notify_payment_confirmed
-        notify_payment_confirmed(escrow, invoice)
-    except Exception:
-        pass
-
+        db.add(escrow)
+        db.flush()
     return escrow
 
 
-def release_milestone_payment(db: Session, milestone_id: uuid.UUID) -> Escrow:
-    """
-    Releases payment for an approved milestone.
-    Transitions: APPROVED → RELEASED
-    Updates escrow released_amount and checks if fully released.
-    """
-    milestone = db.query(Milestone).filter(Milestone.id == milestone_id).first()
-    if not milestone:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Milestone not found")
+@atomic_command
+def create_escrow(db, data, *, actor=None):
+    invoice = invoice_for(db, data.invoice_id, actor, "client", lock=True)
+    if invoice.status != InvoiceStatus.sent:
+        raise HTTPException(409, "Only sent invoices may start funding")
+    # Totals/participants are authoritative on the invoice, never an internal DTO.
+    if data.total_amount != invoice.total_amount or data.currency != invoice.currency:
+        raise HTTPException(400, "Escrow terms must match invoice")
+    return _ensure_escrow(db, invoice)
 
-    if milestone.status != MilestoneStatus.approved:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Milestone must be approved before payment release",
-        )
 
-    escrow = get_escrow_by_invoice(db, milestone.invoice_id)
-
-    if escrow.status not in [EscrowStatus.funded, EscrowStatus.partially_released]:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Escrow is not in a releasable state")
-
-    # Update milestone state
-    milestone.status = MilestoneStatus.released
-    milestone.released_at = datetime.now(timezone.utc)
-
-    # Update escrow amounts
-    escrow.released_amount = float(escrow.released_amount) + float(milestone.amount)
-
-    # Activate next pending milestone automatically
-    next_milestone = (
+def _activate_funding(db, invoice, escrow):
+    if invoice.status != InvoiceStatus.sent:
+        raise HTTPException(409, "Only sent invoices may be funded")
+    milestones = (
         db.query(Milestone)
+        .filter(Milestone.invoice_id == invoice.id)
+        .order_by(Milestone.order, Milestone.id)
+        .all()
+    )
+    if not milestones or any(m.status != MilestoneStatus.pending for m in milestones):
+        raise HTTPException(409, "Funding requires pending milestones")
+    if sum(paise(m.amount) for m in milestones) != paise(invoice.total_amount):
+        raise HTTPException(409, "Milestone totals must equal the binding invoice amount")
+    transition(escrow, "escrow.fund", EscrowStatus.funded)
+    escrow.funded_at = datetime.now(timezone.utc)
+    transition(
+        invoice,
+        "invoice.fund",
+        InvoiceStatus.in_progress if invoice.freelancer_id else InvoiceStatus.funded,
+    )
+    if invoice.freelancer_id:
+        from app.services.invoice_service import eligible_user
+        from app.models import UserRole
+
+        eligible_user(db, invoice.freelancer_id, UserRole.freelancer)
+        transition(milestones[0], "milestone.activate", MilestoneStatus.in_progress)
+
+
+@atomic_command
+def fund_escrow(db, invoice_id, *, actor=None, payment_id=None):
+    """Client capture or a verified provider event must reference a captured deposit."""
+    require_money_enabled("funding", db=db)
+    from app.services.webhook_service import VerifiedWebhook, provider_invoice
+
+    if isinstance(actor, VerifiedWebhook):
+        invoice = provider_invoice(db, actor, invoice_id, "payment.captured")
+    else:
+        invoice = invoice_for(db, invoice_id, actor, "client", lock=True)
+    escrow = _ensure_escrow(db, invoice)
+    payment = (
+        db.query(Payment)
         .filter(
-            Milestone.invoice_id == milestone.invoice_id,
-            Milestone.status == MilestoneStatus.pending,
+            Payment.id == payment_id,
+            Payment.escrow_id == escrow.id,
+            Payment.status == PaymentStatus.captured,
         )
-        .order_by(Milestone.order)
         .first()
     )
-    if next_milestone:
-        next_milestone.status = MilestoneStatus.in_progress
-        escrow.status = EscrowStatus.partially_released
-    else:
-        # No more milestones — escrow fully released
-        escrow.status = EscrowStatus.fully_released
-        escrow.fully_released_at = datetime.now(timezone.utc)
-        milestone.invoice.status = InvoiceStatus.completed
-
-    db.commit()
-    db.refresh(escrow)
-
-    # Move funds from client escrow_balance to freelancer wallet balance
-    try:
-        from app.services.wallet_service import release_to_freelancer
-        invoice = milestone.invoice
-        if invoice.client_id and invoice.freelancer_id:
-            release_to_freelancer(
-                db,
-                client_user_id=invoice.client_id,
-                freelancer_user_id=invoice.freelancer_id,
-                amount=float(milestone.amount),
-                invoice_id=invoice.id,
-                milestone_title=milestone.title,
-            )
-    except Exception:
-        pass  # Wallet update failure must not block the escrow flow
-
-    try:
-        from app.services.email_service import notify_milestone_released
-        notify_milestone_released(milestone)
-    except Exception:
-        pass  # Email failure must never interrupt the primary flow
-
-    return escrow
-
-
-def refund_escrow(db: Session, invoice_id: uuid.UUID, amount: float) -> Escrow:
-    """
-    Processes a refund back to the client.
-    Called by admin after dispute resolution in client's favor.
-    """
-    escrow = get_escrow_by_invoice(db, invoice_id)
-
-    remaining = float(escrow.total_amount) - float(escrow.released_amount) - float(escrow.refunded_amount)
-
-    if amount > remaining:
+    if payment is None:
+        raise HTTPException(403, "A verified captured payment is required")
+    if isinstance(
+        actor, VerifiedWebhook
+    ) and payment.razorpay_order_id != actor.entity.get("order_id"):
+        raise HTTPException(403, "Provider event is not bound to this payment")
+    if payment.amount != invoice.total_amount or payment.currency != invoice.currency:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Refund amount exceeds available escrow balance of {remaining}",
+            409, "Stored payment no longer matches binding invoice terms"
         )
+    _activate_funding(db, invoice, escrow)
+    # Existing wallet accounting semantics are tracked separately from project policy.
+    from app.services.wallet_service import _credit_captured_escrow
 
-    escrow.refunded_amount = float(escrow.refunded_amount) + amount
-    escrow.status = EscrowStatus.refunded
-
-    db.commit()
-    db.refresh(escrow)
-
-    # Return funds to client wallet
-    try:
-        from app.services.wallet_service import refund_to_client
-        invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
-        if invoice and invoice.client_id:
-            refund_to_client(db, invoice.client_id, amount, invoice_id, reason="Escrow refund")
-    except Exception:
-        pass  # Wallet update failure must not block the escrow flow
-
+    _credit_captured_escrow(db, invoice, payment.amount, payment)
+    from app.services.durable_work import enqueue
+    for recipient in (invoice.client_id,invoice.freelancer_id):
+        enqueue(db,invoice,recipient,f'funded:{payment.id}:{recipient}','funding confirmed')
     return escrow
+
+
+@atomic_command
+def fund_from_wallet(db, invoice_id, *, actor=None):
+    require_money_enabled("funding", db=db)
+    invoice = invoice_for(db, invoice_id, actor, "client", lock=True)
+    from app.services.wallet_service import _lock_project_funds
+
+    escrow = _ensure_escrow(db, invoice)
+    _activate_funding(db, invoice, escrow)
+    _lock_project_funds(db, invoice)
+    return invoice
+
+
+def _release_approved(db, milestone, invoice):
+    require_active_project(db, invoice, milestone)
+    transition(milestone, "milestone.release", MilestoneStatus.released)
+    milestone.released_at = datetime.now(timezone.utc)
+    escrow = invoice.escrow
+    value = paise(milestone.amount)
+    if value > project_balance(db, invoice.id):
+        raise HTTPException(409, "Release exceeds verified remaining escrow")
+    escrow.released_amount = rupees(paise(escrow.released_amount, zero=True) + value)
+    from app.services.wallet_service import _release_project_funds
+    _release_project_funds(db, invoice, milestone)
+    from app.services.settlement_service import refresh_state
+    refresh_state(db, invoice)
+    from app.services.durable_work import enqueue
+    for recipient in (invoice.client_id,invoice.freelancer_id):
+        enqueue(db,invoice,recipient,f'released:{milestone.id}:{recipient}','earned entitlement released')
+    return escrow
+
+
+@atomic_command
+def release_milestone_payment(db, milestone_id, *, actor=None):
+    require_money_enabled("release", db=db)
+    milestone, invoice = milestone_for(db, milestone_id, actor, "client", lock=True)
+    if milestone.status == MilestoneStatus.released:
+        from app.models.journal import JournalOperation
+        if db.query(JournalOperation).filter_by(operation_key=f"release:{milestone.id}").first():
+            return invoice.escrow
+    return _release_approved(db, milestone, invoice)
+
+
+@atomic_command
+def refund_escrow(db, invoice_id, amount, *, actor=None):
+    require_money_enabled("refund", db=db)
+    require_admin(db, actor)
+    invoice_for(db, invoice_id, actor, "admin", lock=True)
+    raise HTTPException(
+        409, "Arbitrary refunds are disabled; use a reviewed dispute decision"
+    )
+
+
+def _refund_disputed_milestone(db, invoice, milestone):
+    escrow = invoice.escrow
+    amount = paise(milestone.amount)
+    remaining = project_balance(db, invoice.id)
+    if amount <= 0 or amount > remaining:
+        raise HTTPException(409, "Dispute refund does not fit available escrow")
+    escrow.refunded_amount = rupees(paise(escrow.refunded_amount, zero=True) + amount)
+    transition(
+        escrow,
+        "escrow.refund",
+        (
+            EscrowStatus.refunded
+            if amount == remaining
+            else EscrowStatus.partially_released
+        ),
+    )
+    from app.services.wallet_service import _refund_project_funds
+
+    _refund_project_funds(db, invoice, rupees(amount), operation_key=f"dispute-refund:{milestone.id}")

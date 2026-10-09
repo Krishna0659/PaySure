@@ -1,0 +1,17 @@
+npm notice run frontend@0.0.0 test
+npm notice run node --test tests/*.test.js
+✔ backend string and nested error envelopes are visible (0.378829ms)
+✔ validation details remain actionable and transport failures have a fallback (0.081713ms)
+✔ documented variables produce REST and WebSocket origins (0.748338ms)
+✔ missing or stale API configuration fails before requests (0.265115ms)
+✔ secure deployments derive wss and validate explicit WebSocket URLs (0.150477ms)
+✔ exact decimal INR conversion (0.447727ms)
+✔ invalid money values are rejected (0.162041ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 47.841158

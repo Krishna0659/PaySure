@@ -7,7 +7,7 @@ import {
   ChevronRight, ArrowDownRight, ArrowUpRight,
 } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
-import { useUserContext } from '../context/UserContext';
+import { useUserContext } from '../context/user-context';
 import { apiFetch } from '../lib/api';
 import MinimalistDock from '../components/ui/minimal-dock';
 import UserAvatarDropdown from '../components/ui/UserAvatarDropdown';
@@ -227,6 +227,7 @@ export default function AdminPage() {
   const role = profile?.role;
 
   const [stats, setStats] = useState(null);
+  const [transactions, setTransactions] = useState([]);
   const [disputes, setDisputes] = useState([]);
   const [users, setUsers] = useState([]);
   const [invoices, setInvoices] = useState([]);
@@ -235,7 +236,6 @@ export default function AdminPage() {
 
   // Management modals state
   const [editingUser, setEditingUser] = useState(null);
-  const [editingProject, setEditingProject] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   const fetchAll = useCallback(async () => {
@@ -260,6 +260,7 @@ export default function AdminPage() {
   }, [getToken]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronizes an external request; state updates happen after await.
     if (!profileLoading && profile) fetchAll();
   }, [profile, profileLoading, fetchAll]);
 
@@ -286,41 +287,17 @@ export default function AdminPage() {
     finally { setActionLoading(false); }
   };
 
-  const handleDeleteUser = async (userId) => {
-    if (!confirm('Are you sure you want to PERMANENTLY delete this user? This cannot be undone.')) return;
+  const handleCompleteClosure = async (userId) => {
+    if (!confirm('Complete this requested closure only after settlement and retention checks?' )) return;
     setActionLoading(true);
     try {
-      await apiFetch(`/users/${userId}`, { getToken, method: 'DELETE' });
+      await apiFetch(`/admin/users/${userId}/complete-closure`, { getToken, method: 'POST' });
       await fetchAll();
     } catch (e) { alert(e.message); }
     finally { setActionLoading(false); }
   };
 
-  const handleUpdateProject = async (id, data) => {
-    setActionLoading(true);
-    try {
-      await apiFetch(`/invoices/${id}`, { getToken, method: 'PUT', body: data });
-      setEditingProject(null);
-      await fetchAll();
-    } catch (e) { alert(e.message); }
-    finally { setActionLoading(false); }
-  };
 
-  const handleDeleteProject = async (id) => {
-    if (!confirm('Are you sure you want to PERMANENTLY delete this project? Escrow records might remain in payment gateway.')) return;
-    setActionLoading(true);
-    try {
-      await apiFetch(`/invoices/${id}`, { getToken, method: 'DELETE' });
-      await fetchAll();
-    } catch (e) { alert(e.message); }
-    finally { setActionLoading(false); }
-  };
-
-  if (profileLoading || !profile) return (
-    <div style={{ minHeight: '100vh', background: '#050A07', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <RefreshCw size={20} color="#34D399" style={{ animation: 'spin 1s linear infinite' }} />
-    </div>
-  );
 
   const TYPE_CONFIG = {
     deposit: { icon: ArrowDownRight, color: '#34D399', label: 'Deposit', prefix: '+' },
@@ -537,7 +514,7 @@ export default function AdminPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {users.map((u, i) => (
+                        {users.map((u) => (
                           <tr key={u.id} style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
                             <td style={{ padding: '12px 16px' }}>
                               <div style={{ fontWeight: 600, color: '#ECFDF5' }}>{u.full_name || 'N/A'}</div>
@@ -563,7 +540,7 @@ export default function AdminPage() {
                             <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                                 <button onClick={() => setEditingUser(u)} style={{ background: 'transparent', border: 'none', color: '#60A5FA', cursor: 'pointer', fontWeight: 600 }}>Edit</button>
-                                <button onClick={() => handleDeleteUser(u.id)} style={{ background: 'transparent', border: 'none', color: '#F87171', cursor: 'pointer', fontWeight: 600 }}>Delete</button>
+                                <button onClick={() => handleCompleteClosure(u.id)} style={{ background: 'transparent', border: 'none', color: '#F87171', cursor: 'pointer', fontWeight: 600 }}>Complete closure</button>
                               </div>
                             </td>
                           </tr>
@@ -583,7 +560,7 @@ export default function AdminPage() {
                     Platform Invoices ({invoices.length})
                   </h3>
                   <div style={{ display: 'grid', gap: 12 }}>
-                    {invoices.map((inv, i) => (
+                    {invoices.map((inv) => (
                       <div key={inv.id} style={{
                         padding: '14px 18px', borderRadius: 12,
                         background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)',
@@ -606,8 +583,8 @@ export default function AdminPage() {
                           </div>
                           <Badge status={inv.status} />
                           <div style={{ display: 'flex', gap: 8, borderLeft: '1px solid rgba(255,255,255,0.06)', paddingLeft: 16 }}>
-                                <button onClick={() => setEditingProject(inv)} style={{ background: 'transparent', border: 'none', color: '#60A5FA', cursor: 'pointer', fontSize: '0.78rem' }}>Edit</button>
-                                <button onClick={() => handleDeleteProject(inv.id)} style={{ background: 'transparent', border: 'none', color: '#F87171', cursor: 'pointer', fontSize: '0.78rem' }}>Delete</button>
+
+
                           </div>
                         </div>
                       </div>
@@ -650,55 +627,6 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Edit Project Modal */}
-      {editingProject && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(4px)' }}>
-          <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} style={{ width: '100%', maxWidth: 450, background: '#0A1410', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 16, padding: 24 }}>
-            <h2 style={{ fontFamily: 'Cabinet Grotesk, sans-serif', fontSize: '1.25rem', fontWeight: 800, color: '#ECFDF5', marginBottom: 20 }}>Edit Project details</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div>
-                <label style={{ fontSize: '0.75rem', color: '#6B7280', display: 'block', marginBottom: 6 }}>Project Title</label>
-                <input 
-                  value={editingProject.title} 
-                  onChange={(e) => setEditingProject({ ...editingProject, title: e.target.value })}
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', color: '#ECFDF5', outline: 'none' }}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: '0.75rem', color: '#6B7280', display: 'block', marginBottom: 6 }}>Total Amount (₹)</label>
-                <input 
-                  type="number"
-                  value={editingProject.total_amount} 
-                  onChange={(e) => setEditingProject({ ...editingProject, total_amount: parseFloat(e.target.value) })}
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', color: '#ECFDF5', outline: 'none' }}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: '0.75rem', color: '#6B7280', display: 'block', marginBottom: 6 }}>Project Status</label>
-                <select 
-                  value={editingProject.status} 
-                  onChange={(e) => setEditingProject({ ...editingProject, status: e.target.value })}
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', color: '#ECFDF5', outline: 'none', textTransform: 'capitalize' }}
-                >
-                  {['draft', 'sent', 'funded', 'in_progress', 'completed', 'cancelled'].map(s => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 12, marginTop: 24 }}>
-              <button 
-                onClick={() => handleUpdateProject(editingProject.id, { title: editingProject.title, total_amount: editingProject.total_amount, status: editingProject.status })}
-                disabled={actionLoading}
-                style={{ flex: 1, padding: '10px', borderRadius: 8, background: '#34D399', color: '#050A07', fontWeight: 700, border: 'none', cursor: 'pointer' }}
-              >
-                {actionLoading ? 'Updating...' : 'Update Project'}
-              </button>
-              <button onClick={() => setEditingProject(null)} style={{ flex: 1, padding: '10px', borderRadius: 8, background: 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: '#9CA3AF', cursor: 'pointer' }}>Cancel</button>
-            </div>
-          </motion.div>
-        </div>
-      )}
     </AppShell>
   );
 }

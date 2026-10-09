@@ -1,0 +1,10 @@
+{
+  "e9819e7a4f9f_add_resolved_to_dispute_status_enum.py": "a4eac796d524eb410012c4e6a32839af60301622192c6b6fc0c2b1ae1a2fd052",
+  "c3d4e5f6a7b8_security_events.py": "00dea32d847740584c6391e75bfcedd479bac856d34865e5b6e729d01188690c",
+  "4d7e8bb217ab_add_messages_and_ratings_tables.py": "df6ce8c1fa94ac3db53a45866005ecda2c64275a415139e628b4bc9a4d3fa2db",
+  "b2c3d4e5f6a7_add_applications_table.py": "c89b52a3e8e6e7f0d012369a7f3097e527dff0de149b466fe160be63525aa50c",
+  "764af9beae2d_add_phone_and_is_onboarded.py": "9869b4225b744f859041d25b6c318adfa1a93cfa1be67e7770304658f37c3f3f",
+  "f1fb32045cbc_initial_tables.py": "f8de6ca0a4c0198c134528c04ca5d18f93776b17d95f9e8dd73d7edd5f4bf3df",
+  "a1b2c3d4e5f6_add_wallet_tables.py": "2b7d882937b3e5fd557f43fb926764d7363e15697332caf35f3fd725ba3a7ba5",
+  "e592f87855d5_make_freelancer_id_nullable.py": "a83ffdaa8f8b4bc0a5bddc078b758280d6e1fb6a80655c75d27e715b2adae269"
+}

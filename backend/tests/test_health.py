@@ -13,18 +13,13 @@ class TestHealthCheck:
         assert "status" in data
         assert data["status"] == "ok"
 
-    def test_docs_available(self, client):
-        """Swagger UI docs are accessible at /docs."""
+    def test_docs_hidden_when_debug_false(self, client):
+        """The test deployment has DEBUG=False, so interactive docs are hidden."""
         response = client.get("/docs")
-        assert response.status_code == 200
+        assert response.status_code == 404
 
-    def test_openapi_schema_available(self, client):
-        """OpenAPI schema JSON is accessible."""
-        response = client.get("/openapi.json")
-        assert response.status_code == 200
-        schema = response.json()
-        assert "openapi" in schema
-        assert "paths" in schema
+    def test_openapi_hidden_by_default(self, client):
+        assert client.get("/openapi.json").status_code == 404
 
     def test_unknown_route_returns_404(self, client):
         """Non-existent route returns 404."""

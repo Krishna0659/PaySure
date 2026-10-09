@@ -9,6 +9,7 @@ from app.db.base import Base
 
 
 class MilestoneStatus(str, enum.Enum):
+    settled = "settled"         # Split release/refund, see immutable decision
     pending = "pending"         # Not yet started
     in_progress = "in_progress" # Freelancer working on it
     submitted = "submitted"     # Freelancer marked as done

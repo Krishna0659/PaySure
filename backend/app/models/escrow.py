@@ -9,6 +9,7 @@ from app.db.base import Base
 
 
 class EscrowStatus(str, enum.Enum):
+    settled = "settled"       # Both release and refund allocations completed
     created = "created"       # Escrow record initialized
     funded = "funded"         # Client deposited funds
     partially_released = "partially_released"  # Some milestones paid out

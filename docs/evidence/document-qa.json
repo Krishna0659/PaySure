@@ -1,0 +1,38 @@
+{
+  "date": "2026-10-08",
+  "renderer": "Bundled LibreOffice via documents render_docx.py, 110 DPI",
+  "checks": [
+    "Every page PNG visually reviewed at native resolution",
+    "Repeated table headers and intact rows",
+    "Markdown double-pipe version expression preserved",
+    "Code indentation preserved",
+    "Document totals agree with committed JUnit",
+    "Historical audit explicitly distinguished from implementation checkpoint"
+  ],
+  "artifacts": [
+    {
+      "file": "reports/PaySure consolidated implementation report.docx",
+      "sha256": "d644c159034bec3022d124e30f9c03ef38ae157dcc481214b891562fc8ee576e",
+      "rendered_pages": 11,
+      "all_pages_visually_reviewed": true
+    },
+    {
+      "file": "reports/PaySure complete audit report.docx",
+      "sha256": "c44e77a5a4771e78bbd5aab438c995f4bbb9b8101cfe97b48e295c26b15b60b2",
+      "rendered_pages": 33,
+      "all_pages_visually_reviewed": true
+    },
+    {
+      "file": "reports/PaySure evidence and tests.docx",
+      "sha256": "a5c7dbcf46756ea2eca15e30a25f8a8d13922e0ec56adf06c0989c576da160f3",
+      "rendered_pages": 13,
+      "all_pages_visually_reviewed": true
+    },
+    {
+      "file": "reports/PaySure plain text report.docx",
+      "sha256": "0f3fb83436f5e579a9bd5970b30d4fa22ebffdb7c2e509aab17d47473ed8efd5",
+      "rendered_pages": 3,
+      "all_pages_visually_reviewed": true
+    }
+  ]
+}

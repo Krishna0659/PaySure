@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import String, Numeric, DateTime, ForeignKey, Enum as SAEnum, Text
+from sqlalchemy import String, Numeric, DateTime, ForeignKey, Enum as SAEnum, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 import enum
@@ -48,6 +48,11 @@ class Payment(Base):
         nullable=False,
         default=PaymentStatus.pending,
     )
+
+    provider_scope: Mapped[str] = mapped_column(String(255), nullable=False, server_default="legacy")
+    attempt_state: Mapped[str] = mapped_column(String(30), nullable=False, server_default="legacy")
+    payer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    __table_args__ = (UniqueConstraint("provider_scope", "razorpay_payment_id", name="uq_provider_payment"), UniqueConstraint("provider_scope", "razorpay_order_id", name="uq_provider_order"))
 
     # Optional notes — useful for audit trail
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)

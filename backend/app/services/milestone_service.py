@@ -1,25 +1,23 @@
-import uuid
-from datetime import datetime, timezone, timedelta
-from sqlalchemy.orm import Session
-from fastapi import HTTPException, status
-
-from app.models.milestone import Milestone, MilestoneStatus
+from datetime import datetime, timezone
+from fastapi import HTTPException
+from app.models import Milestone, MilestoneStatus
 from app.schemas.milestone import MilestoneCreate, MilestoneUpdate
-
-# Auto-approval window: 24 hours after submission
-AUTO_APPROVE_HOURS = 24
-
-
-def get_milestone_by_id(db: Session, milestone_id: uuid.UUID) -> Milestone:
-    """Fetches milestone by UUID — raises 404 if not found."""
-    milestone = db.query(Milestone).filter(Milestone.id == milestone_id).first()
-    if not milestone:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Milestone not found")
-    return milestone
+from app.core.policy import (
+    invoice_for,
+    milestone_for,
+    atomic_command,
+    require_editable_terms,
+    require_active_project,
+    transition,
+)
 
 
-def get_milestones_for_invoice(db: Session, invoice_id: uuid.UUID) -> list[Milestone]:
-    """Returns all milestones for a given invoice, ordered by their sequence number."""
+def get_milestone_by_id(db, milestone_id, *, actor=None):
+    return milestone_for(db, milestone_id, actor)[0]
+
+
+def get_milestones_for_invoice(db, invoice_id, *, actor=None):
+    invoice_for(db, invoice_id, actor)
     return (
         db.query(Milestone)
         .filter(Milestone.invoice_id == invoice_id)
@@ -28,184 +26,108 @@ def get_milestones_for_invoice(db: Session, invoice_id: uuid.UUID) -> list[Miles
     )
 
 
-def create_milestone(db: Session, data: MilestoneCreate) -> Milestone:
-    """Creates a new milestone linked to an invoice in PENDING state."""
-    milestone = Milestone(
-        invoice_id=data.invoice_id,
-        title=data.title,
-        description=data.description,
-        order=data.order,
-        amount=data.amount,
-        due_date=data.due_date,
-        status=MilestoneStatus.pending,
-    )
+@atomic_command
+def create_milestone(db, data: MilestoneCreate, *, actor=None):
+    invoice = invoice_for(db, data.invoice_id, actor, "owner", lock=True)
+    require_editable_terms(db, invoice)
+    milestone = Milestone(**data.model_dump(), status=MilestoneStatus.pending)
     db.add(milestone)
-    db.commit()
-    db.refresh(milestone)
+    db.flush()
     return milestone
 
 
-def update_milestone(db: Session, milestone_id: uuid.UUID, data: MilestoneUpdate) -> Milestone:
-    """Updates milestone fields — only allowed while still in pending/in_progress state."""
-    milestone = get_milestone_by_id(db, milestone_id)
-
-    if milestone.status not in [MilestoneStatus.pending, MilestoneStatus.in_progress]:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot edit milestone after submission",
-        )
-
-    update_data = data.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(milestone, field, value)
-
-    db.commit()
-    db.refresh(milestone)
+@atomic_command
+def update_milestone(db, milestone_id, data: MilestoneUpdate, *, actor=None):
+    milestone, invoice = milestone_for(db, milestone_id, actor, "owner", lock=True)
+    require_editable_terms(db, invoice)
+    if milestone.status != MilestoneStatus.pending:
+        raise HTTPException(409, "Only pre-funding pending milestones may be edited")
+    changes = MilestoneUpdate.model_validate(
+        data.model_dump(exclude_unset=True)
+    ).model_dump(exclude_unset=True)
+    for key, value in changes.items():
+        setattr(milestone, key, value)
     return milestone
 
 
-def submit_milestone(db: Session, milestone_id: uuid.UUID, freelancer_id: uuid.UUID, notes: str | None = None) -> Milestone:
-    """
-    Freelancer marks milestone as submitted.
-    Transitions: IN_PROGRESS → SUBMITTED
-    """
-    milestone = get_milestone_by_id(db, milestone_id)
-
-    # Verify the freelancer owns this milestone's invoice
-    if milestone.invoice.freelancer_id != freelancer_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
-
-    if milestone.status != MilestoneStatus.in_progress:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only in-progress milestones can be submitted",
-        )
-
-    milestone.status = MilestoneStatus.submitted
+@atomic_command
+def submit_milestone(db, milestone_id, *, actor=None, notes=None):
+    milestone, invoice = milestone_for(db, milestone_id, actor, "freelancer", lock=True)
+    require_active_project(db, invoice, milestone)
+    transition(milestone, "milestone.submit", MilestoneStatus.submitted)
     milestone.submitted_at = datetime.now(timezone.utc)
     milestone.submission_notes = notes
-    db.commit()
-    db.refresh(milestone)
-
-    try:
-        from app.services.email_service import notify_milestone_submitted
-        notify_milestone_submitted(milestone)
-    except Exception:
-        pass  # Email failure must never interrupt the primary flow
-
+    from app.services.settlement_service import record
+    from app.models import ProjectEvent
+    version=db.query(ProjectEvent).filter_by(milestone_id=milestone.id,kind='submission').count()+1
+    event=record(db,invoice,actor,'submission',{'version':version,'notes':notes},milestone)
+    from app.services.durable_work import submitted
+    submitted(db,invoice,milestone,event)
     return milestone
 
 
-def approve_milestone(db: Session, milestone_id: uuid.UUID, client_id: uuid.UUID) -> Milestone:
-    """
-    Client approves submitted milestone work.
-    Transitions: SUBMITTED → APPROVED
-    Payment release is handled separately in escrow_service.
-    """
-    milestone = get_milestone_by_id(db, milestone_id)
-
-    if milestone.invoice.client_id != client_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
-
-    if milestone.status != MilestoneStatus.submitted:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only submitted milestones can be approved",
-        )
-
-    milestone.status = MilestoneStatus.approved
+@atomic_command
+def approve_milestone(db, milestone_id, *, actor=None):
+    milestone, invoice = milestone_for(db, milestone_id, actor, "client", lock=True)
+    require_active_project(db, invoice, milestone)
+    transition(milestone, "milestone.approve", MilestoneStatus.approved)
     milestone.approved_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(milestone)
     return milestone
 
 
-def reject_milestone(
-    db: Session,
-    milestone_id: uuid.UUID,
-    client_id: uuid.UUID,
-    feedback: str | None = None,
-) -> Milestone:
-    """
-    Client rejects a submitted milestone — sends it back to freelancer.
-    Transitions: SUBMITTED → IN_PROGRESS (back to work)
-    The rejection feedback is stored in the description field prefix.
-    """
-    milestone = get_milestone_by_id(db, milestone_id)
-
-    if milestone.invoice.client_id != client_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
-
-    if milestone.status != MilestoneStatus.submitted:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only submitted milestones can be rejected",
-        )
-
-    # Store rejection feedback prepended to description
+@atomic_command
+def reject_milestone(db, milestone_id, *, actor=None, feedback=None):
+    milestone, invoice = milestone_for(db, milestone_id, actor, "client", lock=True)
+    require_active_project(db, invoice, milestone)
+    from app.models import ProjectEvent
+    from app.services.settlement_service import record
+    from app.core.config import settings
+    from app.models import AgreementPolicy
+    policy=db.get(AgreementPolicy,invoice.id)
+    limit=policy.terms['revision_limit'] if policy else settings.REVISION_LIMIT
+    if db.query(ProjectEvent).filter_by(milestone_id=milestone.id,kind='revision').count() >= limit:
+        raise HTTPException(409,'Revision limit reached; use dispute resolution')
+    transition(milestone, "milestone.reject", MilestoneStatus.in_progress)
+    record(db,invoice,actor,'revision',{'feedback':feedback,'policy':'revision-v1'},milestone)
+    # Feedback must not rewrite the binding work description.
     if feedback:
-        prefix = f"[REJECTED: {feedback}] "
-        milestone.description = prefix + (milestone.description or "")
+        from app.services.message_service import send_message
+        from app.schemas.message import MessageCreate
 
-    # Return to in_progress — freelancer can resubmit
-    milestone.status = MilestoneStatus.in_progress
-    milestone.submitted_at = None  # Reset the submission clock
-    db.commit()
-    db.refresh(milestone)
-    return milestone
-
-
-def check_and_apply_auto_approval(db: Session, milestone: Milestone) -> Milestone:
-    """
-    Checks if a submitted milestone has exceeded the auto-approval window.
-    If 24h have passed since submission and client hasn't acted, auto-approve.
-    Also triggers escrow payment release.
-    """
-    if milestone.status != MilestoneStatus.submitted:
-        return milestone
-
-    if not milestone.submitted_at:
-        return milestone
-
-    now = datetime.now(timezone.utc)
-    submitted = milestone.submitted_at.replace(tzinfo=timezone.utc) if milestone.submitted_at.tzinfo is None else milestone.submitted_at
-    elapsed = now - submitted
-
-    if elapsed >= timedelta(hours=AUTO_APPROVE_HOURS):
-        # Auto-approve: transition to approved
-        milestone.status = MilestoneStatus.approved
-        milestone.approved_at = now
-        db.commit()
-        db.refresh(milestone)
-
-        # Trigger escrow release
-        try:
-            from app.services.escrow_service import release_milestone_payment
-            release_milestone_payment(db, milestone.id)
-            db.refresh(milestone)
-        except Exception:
-            pass  # Don't fail the read if release fails
-
-    return milestone
-
-
-def dispute_milestone(db: Session, milestone_id: uuid.UUID, client_id: uuid.UUID) -> Milestone:
-    """
-    Client raises a dispute on a submitted milestone.
-    Transitions: SUBMITTED → DISPUTED
-    """
-    milestone = get_milestone_by_id(db, milestone_id)
-
-    if milestone.invoice.client_id != client_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
-
-    if milestone.status != MilestoneStatus.submitted:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only submitted milestones can be disputed",
+        send_message(
+            db,
+            MessageCreate(
+                invoice_id=invoice.id,
+                content=f"Milestone revision requested ({milestone.title}): {feedback}",
+            ),
+            actor=actor,
         )
-
-    milestone.status = MilestoneStatus.disputed
-    db.commit()
-    db.refresh(milestone)
+    milestone.submitted_at = None
     return milestone
+
+
+def check_and_apply_auto_approval(db, milestone):
+    """Disabled, including direct worker calls, until durable processing in M7."""
+    return milestone
+
+
+@atomic_command
+def dispute_milestone(
+    db,
+    milestone_id,
+    *,
+    actor=None,
+    reason="Client requested milestone review",
+    description=None,
+):
+    from app.services.dispute_service import raise_dispute
+    from app.schemas.dispute import DisputeCreate
+
+    dispute = raise_dispute(
+        db,
+        DisputeCreate(
+            milestone_id=milestone_id, reason=reason, description=description
+        ),
+        actor=actor,
+    )
+    return dispute.milestone

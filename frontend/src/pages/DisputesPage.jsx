@@ -6,7 +6,7 @@ import {
   Plus, MessageSquare, XCircle, FileText, ChevronRight,
 } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
-import { useUserContext } from '../context/UserContext';
+import { useUserContext } from '../context/user-context';
 import { apiFetch } from '../lib/api';
 import MinimalistDock from '../components/ui/minimal-dock';
 import UserAvatarDropdown from '../components/ui/UserAvatarDropdown';
@@ -258,6 +258,7 @@ export default function DisputesPage() {
   }, [getToken]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronizes an external request; state updates happen after await.
     if (!profileLoading && profile) fetchDisputes();
   }, [profile, profileLoading, fetchDisputes]);
 

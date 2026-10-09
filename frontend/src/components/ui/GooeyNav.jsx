@@ -62,7 +62,7 @@ const GooeyNav = ({
         element.appendChild(particle);
         requestAnimationFrame(() => { element.classList.add('active'); });
         setTimeout(() => {
-          try { element.removeChild(particle); } catch { }
+          particle.remove();
         }, t);
       }, 30);
     }

@@ -33,3 +33,15 @@ Thumbs.db
 
 .agents/
 .kiro/
+# Generated packaging/build and frontend local configuration
+*.egg-info/
+build/
+dist/
+frontend/.env.local
+node_modules/
+
+.playwright-cli/
+output/playwright/
+infra/deploy/secrets/
+infra/deploy/runtime.env
+*.pse

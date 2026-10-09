@@ -1,0 +1,80 @@
+# Reference topology. Requires Docker Compose v2, managed secrets and exact .env.
+# Run migrations explicitly with the owner secret before starting API/workers.
+services:
+  postgres:
+    image: postgres:18.4
+    environment:
+      POSTGRES_USER: paysure_owner
+      POSTGRES_DB: paysure
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: [postgres_data:/var/lib/postgresql]
+    networks: [internal]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U paysure_owner -d paysure']
+      interval: 5s
+      retries: 12
+  migrate:
+    build: {context: ../.., dockerfile: infra/deploy/Dockerfile.api}
+    command: [alembic, upgrade, head]
+    profiles: [migration]
+    env_file: runtime.env
+    secrets:
+      - {source: owner_database_url, target: DATABASE_URL}
+      - {source: app_secret, target: SECRET_KEY}
+    depends_on: {postgres: {condition: service_healthy}}
+    networks: [internal]
+  api:
+    build: {context: ../.., dockerfile: infra/deploy/Dockerfile.api}
+    env_file: runtime.env
+    secrets:
+      - {source: app_database_url, target: DATABASE_URL}
+      - {source: app_secret, target: SECRET_KEY}
+      - {source: clerk_secret, target: CLERK_SECRET_KEY}
+      - {source: razorpay_secret, target: RAZORPAY_KEY_SECRET}
+      - {source: razorpay_webhook, target: RAZORPAY_WEBHOOK_SECRET}
+      - {source: sendgrid_key, target: SENDGRID_API_KEY}
+    depends_on: {postgres: {condition: service_healthy}}
+    networks: [internal, edge]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/ready',headers={'Host':'${PUBLIC_HOST}'}),timeout=3)"]
+      interval: 15s
+      retries: 3
+    restart: unless-stopped
+    stop_grace_period: 40s
+  worker:
+    extends: {service: api}
+    command: [python, -m, app.commands.worker]
+    healthcheck: {disable: true}
+  frontend:
+    build:
+      context: ../..
+      dockerfile: infra/deploy/Dockerfile.frontend
+      args:
+        VITE_API_URL: https://${PUBLIC_HOST}
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY}
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      CLERK_HOST: ${CLERK_HOST}
+    ports: ['443:443']
+    secrets: [tls_certificate, tls_key]
+    networks: [edge]
+    depends_on: {api: {condition: service_healthy}}
+    restart: unless-stopped
+networks:
+  internal: {internal: true}
+  edge:
+    ipam: {config: [{subnet: 172.30.10.0/24}]}
+volumes:
+  postgres_data:
+secrets:
+  postgres_password: {file: ./secrets/postgres_password}
+  owner_database_url: {file: ./secrets/owner_database_url}
+  app_database_url: {file: ./secrets/app_database_url}
+  app_secret: {file: ./secrets/app_secret}
+  clerk_secret: {file: ./secrets/clerk_secret}
+  razorpay_secret: {file: ./secrets/razorpay_secret}
+  razorpay_webhook: {file: ./secrets/razorpay_webhook}
+  sendgrid_key: {file: ./secrets/sendgrid_key}
+  tls_certificate: {file: ./secrets/tls_certificate}
+  tls_key: {file: ./secrets/tls_key}

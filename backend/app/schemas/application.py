@@ -1,10 +1,11 @@
+from app.schemas.command import CommandModel
 import uuid
 from datetime import datetime
 from pydantic import BaseModel
 from app.models.application import ApplicationStatus
 
 
-class ApplicationCreate(BaseModel):
+class ApplicationCreate(CommandModel):
     invoice_id: uuid.UUID
     proposal_text: str | None = None
 

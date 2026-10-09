@@ -1,0 +1,663 @@
+# PaySure audit — 7 October 2026
+
+**Verdict: NO. This repository is not safe to handle real money today.**
+
+Repository name in code/README: **PaySure**, although the request calls it Payshare. Audited commit: `49f5f285c004ae7d85659c089146eaf5ff135c12`. Source root: `/home/vansh/Documents/ChatGPT/Pulse 2`. No application source, migration, manifest, or lockfile was modified. Tests, dependencies, databases, logs and this report were created under `/tmp/paysure-audit-20261007`.
+
+Phases were performed in order: intent → README verification → local setup/tests → implemented-code audit → missing-product protections. Findings below combine Phases 4 and 5 and are sorted by severity. “IMPLEMENTED” means the particular claimed functionality exists, not that the surrounding system is secure. “MISSING” means absent from the checked repository, not proof that an external operational process does not exist. External deployment, banking arrangements, OAuth provider configuration, and real provider settlement are **UNVERIFIED**. No production endpoint, real user, or real payment credential was used.
+
+Evidence notation: `T01`–`T63` refer to test functions in `tests/test_audit.py`; parameterization produces 72 checks. `C01`–`C06` refer to `tests/test_controls.py`. The complete results and assertions are in `evidence/audit-tests.xml`, `evidence/audit-tests.log`, and `evidence/control-tests.xml`. Source paths in this report refer to the original repository. Audit artifact paths refer to `/tmp/paysure-audit-20261007`.
+
+## 1. Intent summary — Phase 1
+
+### Directory structure and README
+
+The initial `rg --files` inventory found:
+
+```text
+Pulse 2/
+├── README.md                     main product/setup/API documentation
+├── backend/
+│   ├── README.MD                 empty
+│   ├── app/
+│   │   ├── api/v1/               HTTP and WebSocket routes
+│   │   ├── core/                 settings, authentication, logging, limiter
+│   │   ├── db/                   SQLAlchemy sessions and metadata
+│   │   ├── models/               11 business tables, 10 model modules
+│   │   ├── schemas/              Pydantic inputs/outputs
+│   │   ├── services/             business logic
+│   │   └── utils/                response/error helpers
+│   ├── alembic/versions/         seven migrations
+│   ├── tests/                    eight existing test modules
+│   ├── conftest.py
+│   ├── requirements.txt
+│   └── pyproject.toml
+├── frontend/
+│   ├── README.md                 React/Vite template documentation
+│   ├── src/                     11 pages plus shared UI/auth/hooks
+│   ├── package.json
+│   └── package-lock.json
+└── run_project.bat               Windows-only launcher
+```
+
+Evidence: `README.md:354–384`, `backend/app/models/__init__.py:4–13`, `evidence/migration-schema-check.log`, `evidence/route-inventory.json`, and `source-manifest.txt`. There are 143 tracked files and 58 route declarations. The README's “9 tables” is incorrect: the schema has 11 business tables, plus Alembic's version table.
+
+### Problem, audience and promise
+
+PaySure aims to reduce the trust gap between freelance clients who fear paying for undelivered work and freelancers who fear completing unpaid work. Its intended market is India, with INR and Razorpay; the domain is fintech and the gig economy (`README.md:41–49`). Its core promise is that client funds are secured before work begins, remain unavailable for arbitrary withdrawal, and are released in agreed milestone amounts after approval (`README.md:45`, `77–93`).
+
+The README also promises automatic approval after 24 hours (`README.md:66`, `91`). That is an exception to explicit client approval and needs an agreed, recorded contract rule, reliable delivery notification, an opportunity to dispute, and an actual scheduler. The application should never silently infer that a database balance means real funds exist.
+
+Trust assumptions:
+
+- Every spendable/escrow credit is backed by an authenticated money movement; funds cannot be invented or counted twice.
+- Only the proper participant or an authorized dispute adjudicator can change a financial state.
+- Escrow, wallet balances, payment records, and the ledger agree after success, failure, retries, and concurrency.
+- Disputes freeze the affected amount and lead to a reviewable, final decision.
+- Releases, refunds and payouts are durable and idempotent, and users can actually obtain their money.
+
+These are requirements inferred from the product promise, not statements that the code satisfies them. T02–T58 show several are violated.
+
+| Actor | Should be able to do | Must not be able to do | Intent evidence |
+|---|---|---|---|
+| Client | Fund owned invoices, select a freelancer, review/reject/dispute delivered milestones, use an agreed cancellation/refund process | Approve somebody else's project, fabricate a deposit, confiscate submitted work unilaterally, bypass a dispute, alter a funded agreement silently | `README.md:80–91`, `537` |
+| Freelancer | Define agreed milestones, send invoices, apply for work, submit deliverables, receive release/payout, see and answer disputes | Self-approve, change another project's milestone, inflate funded amounts, create money or resolve their own case | `README.md:77–93`, `536` |
+| Admin | Review records and resolve disputes according to policy with actor/reason/time recorded | Be self-appointed, re-release a resolved milestone, arbitrarily rewrite financial history, silently discard a decision | `README.md:63`, `68`, `538` |
+| System/cron | Verify provider events, reconcile balances, apply agreed deadlines exactly once, notify/retry | Trust client-supplied payment status, release disputed funds, require a page view to process a deadline, lose money state after a crash | `README.md:62`, `66–67`, `91`; intended behavior |
+
+## 2. README verification — Phase 2
+
+### Feature and behavioral claims
+
+| README claim | Status | Evidence | Notes |
+|---|---|---|---|
+| Neutral escrow; funds safe before work; release only after approval (`45`) | PARTIAL | `backend/app/services/escrow_service.py:50–91`, `102–166`; T09, T13, T15, T16 | Database bookkeeping exists. Unbacked funding, unauthorized approval and inconsistent credits contradict the promise. Real bank escrow is UNVERIFIED. |
+| Clerk OAuth/SSO and RS256 JWT (`57`) | PARTIAL | `frontend/src/main.jsx:11–14`; `frontend/src/pages/LoginPage.jsx:165`; `backend/app/core/security.py:57–81`; T02, T55, T56, T63 | Clerk UI/RS256 exist. Test-token bypass, arbitrary issuer/JWKS trust, disabled audience validation; OAuth provider configuration UNVERIFIED. |
+| Create/send/cancel/track invoices with milestones (`58`) | PARTIAL | `backend/app/api/v1/invoices.py:18–213`; `backend/app/api/v1/milestones.py:24–68`; T19–T22 | Operations exist; cancellation, mass assignment and authorization break the contract. |
+| Full milestone state machine (`59`) | PARTIAL | `backend/app/services/milestone_service.py:48–120`; `backend/app/schemas/milestone.py:29–35`; T10, T17–T18 | Dedicated endpoints check some transitions, but PUT can set arbitrary states. |
+| Per-invoice escrow and milestone releases (`60`) | PARTIAL | `backend/app/models/escrow.py:27–34`; `backend/app/services/escrow_service.py:102–166`; T12–T16, T53 | Per-invoice records exist; no reliable conservation, atomicity or exactly-once release. |
+| Wallet spendable/escrow balances (`61`) | PARTIAL | `backend/app/models/wallet.py:35–41`; `backend/app/services/wallet_service.py:40–201`; T01, T06, T54 | Balances exist, but simulated deposits and lost updates make them unreliable. |
+| Razorpay orders/HMAC/webhooks (`62`) | PARTIAL | `backend/app/services/payment_service.py:15–29`, `115–148`; `backend/app/api/v1/webhook.py:25–62`; T34–T45 | SDK absent from requirements; silent mock fallback; valid signature replay works across records. Raw-body webhook verification works. |
+| Client dispute → admin review → pay/refund (`63`) | PARTIAL | `backend/app/services/dispute_service.py:30–129`; T23–T29 | Two disconnected dispute paths; no dependable freeze; resolved cases can be reopened. |
+| Freelancers apply to funded projects, client accepts/rejects (`64`) | DIFFERENT FROM README | `backend/app/services/application_service.py:30–45`, `114–152`; `backend/app/api/v1/applications.py:28–40`; T50–T51 | Applications also allowed on SENT invoices; client-role users can apply. Acceptance requires funded status and owner. |
+| Invoice WebSocket rooms and persistence (`65`) | IMPLEMENTED | `backend/app/api/v1/chat_ws.py:21–78`; T46–T47 | Participant checks and storage pass; auth inherits global JWT flaws. Multi-worker broadcast and abuse controls absent. |
+| Submitted milestones auto-approved after 24h inactivity (`66`) | PARTIAL | `backend/app/api/v1/invoices.py:54–57`; `backend/app/services/milestone_service.py:158–189`; T30–T33, T62 | Checks submission age only, on GET. No background job, last-activity tracking, reliable retry or dispute query. |
+| Pluggable SendGrid/Resend lifecycle emails (`67`) | PARTIAL | `backend/app/services/email_service.py:39–83`, `90–186`; `backend/requirements.txt:1–49` | Adapters exist; both SDKs undeclared. Offline-chat call is wrong. Real delivery UNVERIFIED. |
+| Admin users/invoices/transactions/activity logs (`68`) | PARTIAL | `backend/app/api/v1/admin.py:19–110` | Views exist. “Logs” are current payment/dispute rows, not an immutable action trail; wallet flows do not create Payment release records. |
+| Different freelancer/client stats (`69`) | PARTIAL | `backend/app/services/dashboard_service.py:71–85`; T52 | Separate labels exist, but wallet ₹100 earned can display ₹0. |
+| Post-project reviews for both parties (`70`) | DIFFERENT FROM README | `backend/app/services/rating_service.py:19–45`; `backend/app/models/rating.py:17–28` | Only client → freelancer; one rating per invoice. |
+| Freelancer creates invoice → sends to client (`77–78`) | PARTIAL | `backend/app/services/invoice_service.py:54–83`, `119–132`; `frontend/src/pages/CreateInvoicePage.jsx:71–80` | Backend accepts client_id; frontend creation sends neither participant ID, so freelancer-created invoices have no paying client in that UI flow. |
+| Client funds from wallet; neither can touch locked money (`80–81`) | PARTIAL | `backend/app/api/v1/invoices.py:179–207`; T01, T06, T12, T54 | Happy path works, but money is inventable, funding not atomic, and release bypasses ownership. |
+| Work rejection sends freelancer back for rework (`89`) | IMPLEMENTED | `backend/app/services/milestone_service.py:123–155` | Resets submitted_at and prepends feedback; no versioned submissions or revision limit. |
+| All milestones finish → full release → invoice complete (`93`) | PARTIAL | `backend/app/services/escrow_service.py:130–147`; T14 | Completion is inferred from absence of pending milestones, not zero remainder/all terminal states. |
+| Permanently locked roles after onboarding (`235`, `540`) | DIFFERENT FROM README | `backend/app/api/v1/users.py:45–49`; `backend/app/schemas/user.py:25–30`; T03–T05 | Can reset onboarding and select admin; attempted locked role update instead writes NULL and returns 500. |
+| INR/India-first (`48`) | PARTIAL | `backend/app/models/invoice.py:35–36`; `backend/app/schemas/payment.py:8–11`; `backend/app/services/payment_service.py:88–92` | INR defaults/UI exist; arbitrary currencies allowed without cross-wallet conversion/validation. Indian compliance implementation absent. |
+
+### Tech stack and tooling
+
+| Claimed technology | Status | Evidence | Notes |
+|---|---|---|---|
+| Python 3.13+ | IMPLEMENTED | `backend/pyproject.toml:13`; environment Python 3.13.11 | Used in audit. |
+| FastAPI 0.115+ / async ASGI | IMPLEMENTED | `backend/requirements.txt:14` pins 0.129.0; `backend/app/main.py:26` | Most business routes and ORM are synchronous; ASGI server is real. |
+| SQLAlchemy 2.x, Mapped ORM | IMPLEMENTED | `backend/requirements.txt:43`; `backend/app/models/invoice.py:21–60` | 2.0.46. |
+| PostgreSQL primary DB | IMPLEMENTED | `backend/.env.example:9`; `backend/requirements.txt:28`; local migration logs | Model-based tests used real isolated PostgreSQL. Existing suite uses SQLite. |
+| Alembic, seven versions | PARTIAL | `backend/requirements.txt:1`; seven files under `backend/alembic/versions`; migration check log | Seven run successfully but do not create the schema required by the application. |
+| Clerk/JWKS/RS256 | PARTIAL | `backend/app/core/security.py:34–81` | Verifier exists but does not establish a trusted issuer. |
+| Razorpay | PARTIAL | `backend/app/services/payment_service.py:26–29`; `backend/requirements.txt:1–49` | Lazy import not declared; frontend never opens Checkout. |
+| python-jose | IMPLEMENTED | `backend/requirements.txt:37`; `backend/app/core/security.py:8` | Actual JWT library; config flaws are separate. |
+| passlib[bcrypt] | PARTIAL | `backend/requirements.txt:5`, `24`; `backend/app/core/security.py:17–24` | Used by legacy hashing/test fixtures; pinned versions fail together. |
+| pydantic-settings | IMPLEMENTED | `backend/requirements.txt:32`; `backend/app/core/config.py:1–6` | Reads .env. |
+| Uvicorn | IMPLEMENTED | `backend/requirements.txt:47`; `evidence/smoke.json` | Local server starts. |
+| SendGrid/Resend | PARTIAL | `backend/app/services/email_service.py:39–70` | Import paths implemented; install instructions omit packages. |
+| React 19 | IMPLEMENTED | `frontend/package.json:26–27`; lockfile 19.2.4 | Build passed. |
+| Vite 8 | IMPLEMENTED | `frontend/package.json:48`; `frontend/vite.config.js:8–15` | Lockfile 8.0.0; build passed on Node 24.19.0. |
+| React Router v7 | IMPLEMENTED | `frontend/package.json:28`; `frontend/src/App.jsx:1`, `22–46` | SPA routes. |
+| Tailwind v4 | IMPLEMENTED | `frontend/package.json:47`; `frontend/src/index.css:1` | 4.2.1. |
+| shadcn/ui + Radix accessible primitives | PARTIAL | `frontend/package.json:16–18`, `25`, `29`; `frontend/src/index.css:3`; scoped import scan | Dependencies/styles present; no Radix imports found in src. Custom controls do not establish the claimed primitive usage or accessibility. |
+| Framer Motion v12 | IMPLEMENTED | `frontend/package.json:22`; `frontend/src/pages/InvoiceDetailPage.jsx:5` | Used. |
+| Clerk React | IMPLEMENTED | `frontend/package.json:13`; `frontend/src/main.jsx:3`, `11–14` | Used; actual SSO execution UNVERIFIED. |
+| Axios HTTP client | DIFFERENT FROM README | `frontend/package.json:19`; `frontend/src/lib/api.js:23`; source import search | Installed but actual HTTP calls use fetch. No Axios imports found in src. |
+| Three.js | IMPLEMENTED | `frontend/package.json:31`; `frontend/src/components/dotted-surface.jsx:3` | Used by visual component. |
+| Lucide | IMPLEMENTED | `frontend/package.json:23`; `frontend/src/pages/WalletPage.jsx:4–7` | Used. |
+| Geist + Cabinet Grotesk | IMPLEMENTED | `frontend/src/index.css:4`; `frontend/src/styles/globals.css:2` | Cabinet is externally loaded; offline font availability UNVERIFIED. |
+| pytest + httpx | PARTIAL | `backend/requirements.txt:35`; `backend/conftest.py:17`; first test log | pytest declared; httpx missing, preventing collection. |
+| pytest-asyncio | MISSING | `backend/requirements.txt:1–49`; `backend/pyproject.toml:20` | Config references it; package absent until added only to audit env. |
+| Black | IMPLEMENTED | `backend/requirements.txt:6`; `backend/pyproject.toml:26–38` | Installed/configured; not a security control. |
+| isort | PARTIAL | `backend/pyproject.toml:40–44`; requirements | Config exists, package not declared. |
+| mypy | PARTIAL | `backend/pyproject.toml:46–52`; requirements | mypy_extensions is not the mypy type checker; checker undeclared. |
+| ESLint | IMPLEMENTED | `frontend/package.json:9`, `42`; lint log | Runs but reports 34 errors and two warnings. |
+
+### Every documented endpoint
+
+Unless stated otherwise these are under `/api/v1`. All documented HTTP paths exist; “PARTIAL” below identifies broken authorization, accounting, states, or semantics. Route line references are also captured in `evidence/route-inventory.json`.
+
+| Claim | Status | Evidence | Notes |
+|---|---|---|---|
+| GET `/users/me` | IMPLEMENTED | `backend/app/api/v1/users.py:14` | Own profile; global auth defects remain. |
+| PUT `/users/me`, locked role | PARTIAL | `backend/app/api/v1/users.py:33`; T03–T05 | Role protection broken. |
+| GET `/users/me/dashboard` | PARTIAL | `backend/app/api/v1/users.py:23`; T52; migration smoke | Wrong earned totals; fresh migrated DB fails. |
+| GET `/users/{id}`, admin | IMPLEMENTED | `backend/app/api/v1/users.py:56–64` | Server role check. |
+| GET `/users/`, admin pagination | IMPLEMENTED | `backend/app/api/v1/users.py:67–76` | Bounds present. |
+| POST `/invoices/`, DRAFT | DIFFERENT FROM README | `backend/app/api/v1/invoices.py:18`; `backend/app/services/invoice_service.py:65–67` | Client unassigned project starts SENT. |
+| GET `/invoices/`, own list | IMPLEMENTED | `backend/app/api/v1/invoices.py:32`; `backend/app/services/invoice_service.py:34–51` | Freelancer also sees unassigned open projects. |
+| GET `/invoices/{id}` | PARTIAL | `backend/app/api/v1/invoices.py:42–78`; T07 | No participant check; mutates money through auto-approval. |
+| PUT `/invoices/{id}`, freelancer draft/sent | DIFFERENT FROM README | `backend/app/api/v1/invoices.py:81`; `backend/app/services/invoice_service.py:86–102` | Both participants can update; admin any state; status and participant IDs assignable. |
+| POST `/invoices/{id}/send` | IMPLEMENTED | `backend/app/api/v1/invoices.py:119`; `backend/app/services/invoice_service.py:123–129` | Freelancer identity and draft guards. |
+| POST `/invoices/{id}/fund` | PARTIAL | `backend/app/api/v1/invoices.py:164–207`; T12, T54 | Checks owner and balance, but no total reconciliation/atomic debit. |
+| POST `/invoices/{id}/cancel`, pre-funding | PARTIAL | `backend/app/api/v1/invoices.py:133`; `backend/app/services/invoice_service.py:142–145` | Rejects only FUNDED, accepts IN_PROGRESS/COMPLETED. |
+| POST `/invoices/{id}/terminate`, remaining refund | PARTIAL | `backend/app/api/v1/invoices.py:147`; `backend/app/services/invoice_service.py:173–192` | Refund based on selected milestone sums, not reliable residual; suppresses refund errors. |
+| POST `/milestones/` | PARTIAL | `backend/app/api/v1/milestones.py:24–31`; T08 | Any authenticated user can add to any invoice, including funded invoices. |
+| GET `/milestones/invoice/{id}` | PARTIAL | `backend/app/api/v1/milestones.py:38–46` | No participant check. |
+| PUT `/milestones/{id}` | PARTIAL | `backend/app/api/v1/milestones.py:60–68`; T09, T22 | No ownership; status/amount mass assignment. |
+| POST `/milestones/{id}/submit` | IMPLEMENTED | `backend/app/api/v1/milestones.py:75`; `backend/app/services/milestone_service.py:74–86`; T17 | Dedicated operation checks identity and in-progress state. |
+| POST `/milestones/{id}/approve` | IMPLEMENTED | `backend/app/api/v1/milestones.py:92`; `backend/app/services/milestone_service.py:107–118`; T17 | Client identity and submitted check; does not consult open Dispute. |
+| POST `/milestones/{id}/reject` | IMPLEMENTED | `backend/app/api/v1/milestones.py:120`; `backend/app/services/milestone_service.py:136–153` | Rework exists; no revision cap. |
+| POST `/milestones/{id}/dispute` | PARTIAL | `backend/app/api/v1/milestones.py:106`; T25 | Changes milestone only; no admin dispute case. |
+| POST `/milestones/{id}/release`, client only | PARTIAL | `backend/app/api/v1/milestones.py:137–154`; T11 | Already-approved milestone bypasses client check. |
+| GET `/wallet` | IMPLEMENTED | `backend/app/api/v1/wallet.py:16–23`; T01 | Own balance view; backing/correctness failures elsewhere. |
+| POST `/wallet/deposit` | PARTIAL | `backend/app/api/v1/wallet.py:26–42`; T06 | Simulated credit exposed in production. |
+| GET `/wallet/transactions` | IMPLEMENTED | `backend/app/api/v1/wallet.py:46–54` | Own history; latest 50 only. |
+| POST `/payments/create-order`, client | PARTIAL | `backend/app/api/v1/payments.py:35–48`; `backend/app/services/payment_service.py:43–62` | Assigned-client check, no role/state requirement; mock fallback. |
+| POST `/payments/verify` | PARTIAL | `backend/app/api/v1/payments.py:55–68`; T36–T40 | No ownership/order-record binding; replay/status flaws. |
+| GET `/payments/summary` | PARTIAL | `backend/app/api/v1/payments.py:18`; `backend/app/services/payment_service.py:175–254` | Different aggregations; missing release Payment rows. |
+| GET `/payments/escrow/{id}` | PARTIAL | `backend/app/api/v1/payments.py:75–83`; T07 | No participant check; incomplete audit trail. |
+| POST `/disputes/` | PARTIAL | `backend/app/api/v1/disputes.py:18`; T23–T24 | Client role required, but no invoice ownership/submitted check/freeze. |
+| GET `/disputes/my` | PARTIAL | `backend/app/api/v1/disputes.py:32`; `backend/app/services/dispute_service.py:25–27`; C05 | Only cases raised by user; freelancer cannot see cases against their work. |
+| GET `/disputes/`, admin | IMPLEMENTED | `backend/app/api/v1/disputes.py:42–51` | Server role check; pagination unbounded. |
+| POST `/disputes/{id}/review`, admin | PARTIAL | `backend/app/api/v1/disputes.py:65`; T28 | Can reopen terminal cases. |
+| POST `/disputes/{id}/resolve`, admin | PARTIAL | `backend/app/api/v1/disputes.py:79`; T27–T29 | Basic pay/refund works on model schema; non-atomic and decision overwritten; migrated enum fails. |
+| POST `/applications/`, freelancer/funded | DIFFERENT FROM README | `backend/app/api/v1/applications.py:28`; T50 | No freelancer role guard; also SENT. |
+| GET `/applications/mine`, freelancer | DIFFERENT FROM README | `backend/app/api/v1/applications.py:44–51` | Any authenticated role can read its own applications. |
+| GET `/applications/invoice/{id}`, client | IMPLEMENTED | `backend/app/api/v1/applications.py:54`; `backend/app/services/application_service.py:72–76`; T51 | Owner/admin check. |
+| POST `/applications/{id}/approve` | PARTIAL | `backend/app/api/v1/applications.py:65`; `backend/app/services/application_service.py:114–152`; T51 | Owner/funded/pending checks; acceptance/rejection committed separately, no invoice lock. Concurrent assignment UNVERIFIED. |
+| POST `/applications/{id}/reject` | IMPLEMENTED | `backend/app/api/v1/applications.py:76`; `backend/app/services/application_service.py:188–197` | Owner/pending check. |
+| GET `/admin/stats` | PARTIAL | `backend/app/api/v1/admin.py:19–51` | Counts exist; payment volume omits wallet deposit/funding paths. |
+| GET `/admin/invoices` | IMPLEMENTED | `backend/app/api/v1/admin.py:55–65` | Role guarded; paginated. |
+| GET `/admin/users` | IMPLEMENTED | `backend/app/api/v1/admin.py:68–78` | Role guarded; paginated. |
+| GET `/admin/transactions` | PARTIAL | `backend/app/api/v1/admin.py:81–91` | Payment records only, not all wallet movements. |
+| GET `/admin/logs` | PARTIAL | `backend/app/api/v1/admin.py:94–110` | Current dispute/payment lists, no action log. |
+| WS `ws://localhost:8000/ws/chat/{id}` | DIFFERENT FROM README | `backend/app/api/v1/routes.py:17`, `28`; `backend/app/api/v1/chat_ws.py:21`; `frontend/src/hooks/useWebSocketChat.js:44` | Actual path includes `/api/v1/ws/chat/`. |
+| Chat only client/freelancer; persisted | IMPLEMENTED | `backend/app/api/v1/chat_ws.py:47–78`; T46–T47 | Admin not admitted to WS; REST admin reads allowed. |
+| Offline chat email (`337`) | MISSING | `backend/app/api/v1/chat_ws.py:88–91`; `backend/app/services/email_service.py:165` | Calls nonexistent adapter method; helper is module-level. Exception swallowed/logged. |
+| POST `/payments/webhook`, three event types | PARTIAL | `backend/app/api/v1/webhook.py:18–25`; T41–T45 | Correct top-level path and signatures; recovery/accounting incomplete. |
+| REST base `/api/v1`, bearer auth, docs/redoc | IMPLEMENTED | `backend/app/api/v1/routes.py:17`; `backend/app/main.py:22–31`; `evidence/smoke.json` | Docs controlled by DEBUG; health and webhook deliberately public. |
+
+### Setup, architecture, metadata, testing and roadmap claims
+
+| Claim | Status | Evidence | Notes |
+|---|---|---|---|
+| Python 3.13+, Node 20+, PostgreSQL prerequisites | PARTIAL | `backend/pyproject.toml:13`; `frontend/package-lock.json` Vite engines; runtime logs | Vite 8 requires Node `^20.19.0 || >=22.12.0`; “20+” is too broad. Audit used Node 24.19.0. |
+| `python -m venv`, activate, `pip install -r requirements.txt` | IMPLEMENTED | `evidence/pip-install.log` | Installation passed in /tmp; shell sandbox initially required escalation due host bwrap error. |
+| Copy `.env.example`, configure settings | PARTIAL | `backend/.env.example:9–58`; `backend/app/core/config.py:11`, `18` | DATABASE_URL and SECRET_KEY required. Only dummy local env used. Missing trusted Clerk issuer setting. |
+| `alembic upgrade head` sets up usable database | PARTIAL | `evidence/migrations.log`; `evidence/migration-schema-check.log` | Command succeeds; application ORM queries fail. |
+| `uvicorn app.main:app --reload --port 8000` | IMPLEMENTED | `evidence/smoke.json`, `evidence/uvicorn.log` | Tested on loopback port 58000 without reload; health/docs/redoc 200, dashboard 500 on migrated DB. Exact reload behavior UNVERIFIED. |
+| `npm install`; `npm run dev`; localhost:5173 | IMPLEMENTED | `evidence/npm-install.log`, `evidence/vite.log` | Installed; dev server served 200 on audit port 55173. Lockfile unchanged byte-for-byte. |
+| `VITE_CLERK_PUBLISHABLE_KEY` | IMPLEMENTED | `frontend/src/main.jsx:12` | Dummy key used; real Clerk sign-in UNVERIFIED. |
+| `VITE_API_BASE_URL=http://localhost:8000` | DIFFERENT FROM README | `README.md:447`; `frontend/src/lib/api.js:6`; `frontend/src/context/UserContext.jsx:30` | Code needs VITE_API_URL. With README variable, API URL is undefined. |
+| DATABASE_URL/App/env/DEBUG/SECRET_KEY settings | IMPLEMENTED | `backend/app/core/config.py:6–18`, `44–49` | DEBUG, not APP_ENV, controls docs/logs. SECRET_KEY required but not used for Clerk verification. |
+| JWT_ALGORITHM=HS256/token expiry settings | DIFFERENT FROM README | `README.md:471–473`; `backend/app/core/config.py:14–15`; `backend/app/core/security.py:76–80` | Settings declared but verifier hardcodes RS256 and does not use configured TTL. |
+| CLERK_SECRET_KEY/PUBLISHABLE_KEY configure auth | PARTIAL | `backend/app/core/config.py:21–22`; `backend/app/core/security.py:69–80` | Declared but do not constrain the backend issuer; frontend uses separate VITE key. |
+| Razorpay test credentials optional; no key → mock | IMPLEMENTED | `backend/app/services/payment_service.py:20–29`, `66–86` | Also mocks on missing SDK/init error and in production; unsafe. `.env.example` uses different placeholders but missing SDK still leads to mock. |
+| EMAIL_PROVIDER/from/SendGrid/Resend/no-op | PARTIAL | `backend/app/core/config.py:29–34`; `backend/app/services/email_service.py:34–83` | No-op logged at DEBUG only; SDKs undeclared. |
+| ALLOWED_ORIGINS/FRONTEND_URL settings | IMPLEMENTED | `backend/app/core/config.py:34–42`; `backend/app/main.py:39–45`; C01 | Local CORS allowlist works. |
+| SPA → REST/WS → service → SQLAlchemy/Postgres architecture | IMPLEMENTED | `frontend/src/lib/api.js:23`; `backend/app/api/v1/routes.py`; `backend/app/db/session.py:8–21` | Axios shown in diagram is actually fetch; email arrow is not fully functional. |
+| Nine tables, relationships/enums | DIFFERENT FROM README | `README.md:186–217`; schema check | 11 tables. Milestones link to Invoice, not Escrow; several enum states exist but no complete transition enforcement. `resolved` absent in migrated DB. |
+| 14 API modules / 10 model modules / 15 service files / 7 migrations / 8 tests / 11 pages | IMPLEMENTED | Initial directory listing; source manifest | Counts exclude package initializers and route aggregator appropriately. Ten model modules yield 11 tables (wallet module defines two). |
+| Axios configuration under frontend/config | DIFFERENT FROM README | `README.md:383`; `frontend/src/lib/api.js:6–23`; `frontend/src/config/navigation.js` | config holds navigation; HTTP helper in lib uses fetch. |
+| `pytest`, `pytest -v`, specific file | PARTIAL | existing test logs | Requires undeclared httpx; pinned bcrypt fixture failure. After diagnostic compatibility change all 70 pass. |
+| Coverage command needs pytest-cov | IMPLEMENTED | `README.md:513–514` | Explicitly described as extra requirement; coverage run not requested and not performed. Coverage percentage UNVERIFIED. |
+| Auth tests cover registration/login/JWT (`521`) | DIFFERENT FROM README | `backend/tests/test_auth.py:4–13`; `backend/conftest.py:173–185` | No registration/login routes; tests use unsigned test tokens, not real Clerk verification. |
+| Invoice CRUD/states tests (`522`) | PARTIAL | `backend/tests/test_invoices.py`; T19–T22 | Basic endpoints tested; adversarial mass assignment/cancellation gaps not covered. |
+| Milestone lifecycle tests (`523`) | PARTIAL | `backend/tests/test_milestones.py`; T09–T18 | Dedicated-path checks, no malicious PUT/overspend/concurrency coverage. |
+| Escrow creation/funding/release tests (`524`) | PARTIAL | `backend/tests/test_escrow.py:40–42`; T12–T16, T53–T54 | Uses mock payment; insufficient financial-invariant coverage. |
+| Payment order/verification tests (`525`) | PARTIAL | `backend/tests/test_payments.py:73–93` | Mock signature accepted intentionally; no real signature/replay assertions. |
+| Dispute raise/review/resolve tests (`526`) | PARTIAL | `backend/tests/test_disputes.py:40–44`, `139–165`; T23–T29 | Does not verify freeze, ownership, terminal-state immutability. |
+| Profile and role tests (`527`) | PARTIAL | `backend/tests/test_users.py:45–60`; T03–T05 | Missing admin onboarding/reset attack tests. |
+| Health test (`528`) | IMPLEMENTED | `backend/tests/test_health.py`; existing test logs | Checks docs expect DEBUG=True. |
+| User-role capability table (`536–538`) | PARTIAL | Routes/services above | Core endpoints exist; access/state guarantees do not. |
+| v1.0.0 | IMPLEMENTED | `backend/pyproject.toml:7`; `backend/app/main.py:29` | Frontend package version remains 0.0.0. |
+| MIT license badge | PARTIAL | `README.md:15`; `backend/pyproject.toml:15`; tracked-file inventory | License declaration exists, linked LICENSE file absent. |
+| Live website link (`9`) | PARTIAL | `README.md:9` | Link exists. Availability, deployed commit and production security UNVERIFIED; not accessed. |
+| 12,000+ freelancers / ₹42Cr+ / 99% / <24h (`544–551`) | PARTIAL | `README.md:544–551` | Explicitly labeled demo; no verification of real metrics. Do not treat as operational evidence. |
+| Author names/institution (`568–585`) | PARTIAL | `README.md:572–573`; `backend/pyproject.toml:9–12` | Matching repository metadata; real-world identity/affiliation UNVERIFIED. |
+| Future queue/Celery/Redis | MISSING | `README.md:557`; T62 | Correctly listed as future; contradicts time-driven interpretation of current auto-approval. |
+| Future PDF invoices | MISSING | `README.md:558`; route inventory | No PDF export. |
+| Future S3/R2 chat attachments | PARTIAL | `README.md:559`; `backend/app/models/message.py:28–30`; `frontend/src/pages/InvoiceDetailPage.jsx:339–342` | URL/name fields exist; upload/storage/scanning absent. |
+| Future freelancer marketplace | PARTIAL | `README.md:560`; `backend/app/services/invoice_service.py:34–45`; application routes | Open project/application marketplace exists; full freelancer discovery absent. |
+| Future Stripe/international payments | MISSING | `README.md:561`; payment service/import scan | No Stripe integration. |
+| Future mobile app | MISSING | `README.md:562`; tracked-file inventory | React web only. |
+| Future KYC/KYB | MISSING | `README.md:563`; user model/route inventory | No Aadhaar/PAN/KYC workflow. |
+| Future advanced revenue analytics | PARTIAL | `README.md:564`; dashboard service | Basic aggregations exist; advanced revenue charts not established. |
+| Frontend README: React/Vite HMR/ESLint template | IMPLEMENTED | `frontend/README.md:1–3`; `frontend/vite.config.js:1–9`; dev/lint results | It is template documentation, not product setup. |
+| Frontend README: SWC alternative, compiler not enabled | IMPLEMENTED | `frontend/README.md:5–14`; `frontend/vite.config.js:2`, `9` | Oxc plugin-react installed; SWC described as an alternative, not claimed installed. No React Compiler configuration. TypeScript advice is a recommendation, not implemented functionality. |
+| Backend README | MISSING | `backend/README.MD` is empty; `backend/pyproject.toml:14` | pyproject expects differently cased README.md on Linux. |
+
+### (a) Claimed but absent or not working as claimed
+
+- Reliable time-driven auto-approval and restart recovery (T33, T62).
+- Safe escrow/locked funds and role immutability (T03–T16, T53–T54).
+- Two-way reviews (`backend/app/services/rating_service.py:23–24`).
+- Offline chat emails (`backend/app/api/v1/chat_ws.py:89`).
+- Complete activity/financial logs (`backend/app/api/v1/admin.py:100–109`; T52).
+- Functional README-only setup: missing httpx/pytest-asyncio, missing provider SDKs, incompatible bcrypt, missing migration column/enum, wrong VITE API variable.
+- Claimed Axios and Radix usage is not found in application imports.
+
+### (b) Present but not documented in the main API reference
+
+- GET `/milestones/{id}`; escrow read-by-invoice/read-by-ID/release routes; GET `/disputes/{id}`; REST message create/read; rating create/invoice/freelancer endpoints; admin PUT/DELETE user and DELETE invoice (`evidence/route-inventory.json`).
+- Clients can create open projects directly in SENT state and users can apply before funding (`invoice_service.py:65–67`; `application_service.py:30`).
+- Shared dummy-token authentication and mock verification in production (`security.py:59`; `payment_service.py:133–135`).
+- GET invoice mutates financial state (`backend/app/api/v1/invoices.py:54–57`).
+- `VITE_API_URL` and optional `VITE_WS_URL` (`frontend/src/lib/api.js:6`; hook `:3`).
+- Windows launcher and personal-name-based role correction script (`run_project.bat:10–14`; `backend/fix_roles.py:19–35`). The role script was not run.
+- Explicit deposit/payment rate limits (`backend/app/api/v1/wallet.py:27`; payments `:36`, `56`).
+
+### (c) Dead, half-finished or misleading code
+
+- `e9819e7a4f9f...upgrade()` is literally `pass`, despite its migration name claiming an enum addition.
+- `get_razorpay_client()` converts missing SDK/config errors into apparently working mock payments; mock signature bypass and direct wallet credit have comments saying dev-only but no environment guard.
+- Backend password helpers and UserCreate remain despite no registration/login route; JWT_ALGORITHM/access expiry/Clerk secret settings do not secure the actual verifier.
+- Dispute decision prefix is written then immediately overwritten (`dispute_service.py:112–115`); resolved_release/resolved_refund are not durably preserved as a structured decision.
+- Wallet, refund, termination and auto-approval failures are caught and discarded after earlier commits; these are false-success paths, not harmless placeholders.
+- `get_email_service().notify_chat_message` does not exist on any adapter.
+- `dashboard_service.py:57–60` constructs an unused query; earnings query expects Payment.release rows that the release service never creates.
+- Profile and Settings menu items only close the dropdown (`frontend/src/components/ui/UserAvatarDropdown.jsx:130–131`); “Ready to withdraw” exists without withdrawal functionality (`WalletPage.jsx:334`).
+- `CreateInvoicePage.jsx:101` awaits fetch promises but never checks milestone response success; navigation can imply a complete project when milestone creation failed.
+- No TODO/FIXME markers were found by the scoped search; absence of markers does not mean completion. Abstract-class NotImplementedError and empty declarative Base are intentional, not bugs.
+
+## 3. Run and test results — Phase 3
+
+### Isolation and setup record
+
+- Copied backend/frontend into `/tmp/paysure-audit-20261007`; original repository stayed clean.
+- Created a Python 3.13.11 virtual environment and installed unmodified requirements: success.
+- `pytest` initially could not collect: missing httpx. Added httpx, pytest-asyncio and pip-audit to the audit environment only.
+- Node/npm were not on the normal PATH. Used bundled Node 24.19.0 and downloaded npm 12.2.0 under /tmp. `npm install` succeeded and left the copied lockfile byte-identical; npm blocked three dependency postinstall scripts. Build and dev server still passed. These runtime-path issues are host setup facts, not repository vulnerabilities.
+- PostgreSQL was absent and Docker access denied. Downloaded an embedded binary bundle, supplied its library path/symlinks, and ran it on `127.0.0.1:55439`. Created only `audit_migrated` and `audit_models`. This workaround is audit tooling, not an application fix.
+- `audit_migrated` used `alembic upgrade head`. Command success; ORM query fails on `milestones.submission_notes`; `SELECT 'resolved'::disputestatus` fails. Local dashboard returns 500 on this schema.
+- `audit_models` used `Base.metadata.create_all` solely to test application logic beyond the broken migrations. This distinction matters: it is not evidence that production migrations work. One known difference: the migrations add a unique `(invoice_id, freelancer_id)` constraint on applications that the ORM model omits (`backend/alembic/versions/b2c3d4e5f6a7_add_applications_table.py:36–41`).
+- All accounts were generated example.com identities. Razorpay keys were obvious `rzp_test_audit_dummy`/dummy secrets, emails disabled; real SDK/network calls to payment providers were not made. HMAC tests exercised the real verification branch using dummy locally signed payloads. “Real provider transaction succeeded” is UNVERIFIED.
+- Backend smoke: health/docs/redoc/profile 200; dashboard 500 on migrated database. Frontend dev server 200. Browser sign-in/rendered authenticated journey UNVERIFIED because no real Clerk account was used.
+- Frontend build passed; bundle JS ~1,174 kB (316 kB gzip), with chunk-size warning. Lint failed: 34 errors, two warnings.
+
+### Existing suite
+
+| Run | Result | Interpretation/evidence |
+|---|---|---|
+| Declared requirements only | Collection blocked | `evidence/existing-readme-tests.log`: Starlette requires undeclared httpx. |
+| Missing test packages added; pinned bcrypt; DEBUG=False | 12 passed, 1 failed, 57 fixture errors | `evidence/existing-tests.log`. Docs failure is test config mismatch; fixtures fail in passlib/bcrypt initialization. |
+| Same pins, README DEBUG=True | **13 passed, 57 fixture errors** | `evidence/existing-declared-development.log`. Separates config mismatch from package breakage. |
+| Diagnostic bcrypt 4.0.1 loaded from isolated --target directory, DEBUG=True | **70 passed** | `evidence/existing-compat-development.log`. Not the declared production dependency set; no repository requirement was changed. |
+
+### New test results
+
+**Core audit: 72 checks — 20 passed, 52 failed, zero errors/skips.** A failed test asserts a required protection and demonstrates the app violating it. **Additional control audit: six checks — two passed, four failed.** Total: **78 checks — 22 passed, 56 failed**. None of these counts represents 56 distinct vulnerabilities; related assertions are consolidated below.
+
+| Coverage / IDs | Result | Observed behavior |
+|---|---|---|
+| T01 happy path | PASS | ₹100 escrow split ₹40/₹60 → freelancer ₹100, client available/locked zero. |
+| T02–T06 auth/onboarding/deposit | FAIL | Fake token 200; self-admin 200; reset onboarding escalates; locked role update 500; production ₹100,000 synthetic credit 200. |
+| T07, five record types | FAIL | Outsider invoice, milestone, escrow, payment-history and dispute GETs return 200. Payment-history test used an empty wallet-funded history; nonempty disclosure is supported by route source, not separately tested. |
+| T08–T11 | FAIL | Outsider injects milestone, changes amount/status, releases approved work; ₹100 project credits ₹1,000. |
+| T12–T16 | FAIL | Totals mismatch funded; ₹150 released from ₹100; ₹40 release marks ₹100 escrow complete; zero-wallet funding committed; injected wallet failure still returns successful RELEASED. |
+| T17, four invalid actor/state combinations | PASS | Dedicated submit/approve/release endpoints reject expected invalid actions. PUT bypass remains. |
+| T18 | PASS | Sequential repeated release rejected; wallet stays ₹100. |
+| T19–T22 | FAIL | Active cancellation allowed; submitted work unilaterally refunded; invoice status mass assignment; negative milestone persists despite response 500. |
+| T23–T26 | FAIL | Dispute row does not freeze; outsider can raise; milestone dispute creates no case; open dispute does not stop release. |
+| T27, pay and refund | PASS | Basic admin decisions credit expected wallet once when not reopened, on model-created schema. |
+| T28–T29 | FAIL | Reopen/resolve same ₹40 case pays ₹80; partial refund sets whole escrow REFUNDED and prevents remaining release. |
+| T30–T31 | PASS | GET-driven 25h release once; 23h does not release. |
+| T32–T33 | FAIL | Auto-release ignores open dispute; failure leaves APPROVED and later reads never retry. |
+| T34–T35 | PASS | Non-mock branch accepts correct dummy HMAC, rejects tampered HMAC. |
+| T36–T40 | FAIL | Wrong order accepted; ₹1 payment signature reused against ₹1,000 record; outsider verifies; bad replay changes CAPTURED→FAILED; mock signature accepted in production. |
+| T41 | PASS | Raw webhook signature passes; altered raw body and missing signature rejected. |
+| T42 | PASS | Sequential capture duplicate returns already_processed; one wallet lock. |
+| T43–T45 | FAIL | Capture committed before injected failure; retry says already_processed with escrow still CREATED. One-paise event funds ₹100 record. Refund webhook leaves escrow refund amount zero. |
+| T46–T47 | PASS | REST/WS outsiders denied for chat; participant chat persists and broadcasts locally. |
+| T48–T50 | FAIL | Disabled account connects/sends; 100,001-character message stored; client role applies as freelancer. |
+| T51 | PASS | Application list/approval rejects outsider; owner can accept and assign. |
+| T52 | FAIL | Wallet earned ₹100 while dashboard Total Earned = ₹0. |
+| T53 | FAIL | Two synchronized PostgreSQL sessions both return released; two credit entries; observed balance ₹100 due lost update. This proves duplicate ledger entries, not that this specific schedule credited ₹200. |
+| T54 | FAIL | Two ₹100 locks succeed against ₹100 wallet; ledger locks sum ₹200 while wallet locked balance is ₹100. |
+| T55–T56 | FAIL | Attacker-key RS256 issuer accepted as admin; missing-exp token accepted. JWKS network retrieval was stubbed to attacker public key; issuer selection and signature verification were real. |
+| T57–T58 | FAIL | Database accepts negative wallet; ₹0.29 converted to 28 paise, not 29. |
+| T59 | PASS | No bearer → 401; ordinary client → admin stats 403 before escalation. |
+| T60 | PASS | Selected synchronized duplicate capture delivery left one lock. Does not establish safety across all crash/concurrency schedules; T43 fails recovery. |
+| T61–T62 | FAIL | Identical checkout replay returns 400 instead of idempotent success; no scheduler registration in app sources. |
+| T63 | PASS | Expired RS256 and HS256 tokens rejected. |
+| C01–C02 | PASS | Unlisted CORS origin blocked; sixth deposit in minute receives 429. |
+| C03–C06 | FAIL | 205 health calls all 200 despite default 200/min config; no CSP/HSTS/nosniff headers; freelancer's disputes list empty; /openapi.json exposed with DEBUG=False. Schema publicity itself is low severity, not an auth bypass. |
+
+Tests not completed against real services: Clerk OAuth, Razorpay TEST gateway round-trip, SendGrid/Resend delivery, bank/UPI settlement, multiple deployed workers, reverse-proxy headers/TLS, restore from operational backup. **UNVERIFIED**, not pass. A persistent scheduler does not exist to test through restarts. No production testing was performed.
+
+Reproduction commands, from the isolated backend directory after setup:
+
+```bash
+# Existing suite, current declared app packages plus missing test tools
+DEBUG=True ../venv/bin/python -m pytest -q --tb=short
+# New isolated PostgreSQL safety assertions
+../venv/bin/python -m pytest ../tests/test_audit.py -v --tb=short
+../venv/bin/python -m pytest ../tests/test_controls.py -v --tb=short
+# Migration check database is separate from model-created test database
+../venv/bin/alembic upgrade head
+# Dependency reports (no automatic fixes)
+../venv/bin/pip-audit -r requirements.txt --format json
+```
+
+## 4. Findings — Phases 4 and 5, sorted by severity
+
+### Critical
+
+**F01 — Unsigned authentication tokens accepted in production**  
+Type: IMPLEMENTED BUG. Location: `backend/app/core/security.py:57–66`. Evidence: T02.
+
+Reproduce locally: set APP_ENV=production and request GET `/api/v1/users/me` with `Authorization: Bearer test_token_invented`. It returns 200 and creates a verified user without contacting Clerk. Known test identities can be impersonated. Combine with F03 to obtain admin access. Impact: the trust boundary starts with unauthenticated identities. Fix: remove this branch from application code; inject a test-only authentication dependency inside tests. An APP_ENV check alone is weaker than keeping the bypass out of the production artifact.
+
+**F02 — Caller controls JWT trust root; arbitrary issuer can impersonate admin**  
+Type: IMPLEMENTED BUG. Location: `backend/app/core/security.py:34–55`, `69–81`, `166–174`. Evidence: T55–T56, T63.
+
+Reproduce: generate an RS256 key, expose its public JWKS at an attacker-controlled issuer, sign claims with an existing clerk_id or matching user email, and request an admin route. T55 provided attacker JWKS through a local stub and received 200 from admin stats. The real code fetches the untrusted iss URL before validation. Missing exp is accepted; audience checking is disabled. Impacts: account takeover, admin takeover, attacker-controlled outbound requests/SSRF surface, stale trust after failed key refresh. Internal-network SSRF exploitation was not attempted and is UNVERIFIED. Fix: configured exact issuer + fixed HTTPS JWKS location, required sub/iss/exp, expected audience where used by your Clerk token template, approved azp/origins, bounded rotation cache, no identity linking from unverified email. Existing-exp expiry and RS256 algorithm restriction already work; preserve them.
+
+**F03 — Any user can become administrator through profile onboarding**  
+Type: IMPLEMENTED BUG. Location: `backend/app/schemas/user.py:25–30`; `backend/app/api/v1/users.py:45–49`; `backend/app/services/user_service.py:58–60`. Evidence: T03–T04.
+
+Reproduce: first login → PUT `/users/me` with `{"role":"admin","is_onboarded":true}` → GET `/admin/stats`: 200. For an onboarded account, first PUT `{"is_onboarded":false}`, then choose admin. Impact: unrestricted oversight and dispute decisions, plus admin invoice/user mutation. Fix: separate onboarding DTO limited to client/freelancer; onboarding completion is server-owned and irreversible through self-service; admin provisioning requires an authenticated audited privileged operation.
+
+**F04 — Production users can mint money; missing payment SDK silently enables fake capture**  
+Type: IMPLEMENTED BUG. Location: `backend/app/api/v1/wallet.py:26–42`; `backend/app/services/wallet_service.py:40–74`; `backend/app/services/payment_service.py:20–29`, `66–86`, `132–143`; `backend/requirements.txt:1–49`. Evidence: T06, T40.
+
+Reproduce: with production settings POST `/wallet/deposit` amount 100000 → wallet credited 200. Repeat within rate limits. Or create-order on the declared installation (no Razorpay SDK), then verify with any signature → CAPTURED. Impact: invoices appear funded with no backing; wallets can promise money the platform never received. No withdrawal exists today, but that does not make these balances valid. Fix: remove direct credit route from production routing; fail startup if required live/test provider configuration/SDK is absent; credit only verified, uniquely recorded captured funds. Keep sandbox funds in an isolated ledger/database.
+
+**F05 — Arbitrary milestone approval, amount inflation and release without client consent**  
+Type: IMPLEMENTED BUG. Location: `backend/app/api/v1/milestones.py:24–31`, `60–68`, `147–154`; `backend/app/schemas/milestone.py:29–35`; `backend/app/api/v1/escrow.py:38–48`. Evidence: T08–T11.
+
+Reproduce: create/fund a ₹100 invoice; unrelated user PUTs its in-progress milestone `{"status":"approved","amount":1000}`; POST `/escrow/release/{milestone}`. Both return 200; freelancer receives ₹1,000. Assigned freelancer can self-approve through the same PUT. Impact: funds released without work submission/client approval, and credit exceeds funding. Fix: participant/role authorization on every operation; status absent from general update schemas; freeze economic terms after funding; single authorization-aware release service used by every route; admin dispute override separately audited.
+
+**F06 — Valid Razorpay signature can fund another, more expensive invoice**  
+Type: IMPLEMENTED BUG. Location: `backend/app/services/payment_service.py:115–148`; `backend/app/api/v1/payments.py:55–68`; `backend/app/models/payment.py:35–38`. Evidence: T36–T39, T61.
+
+Reproduce: obtain a valid dummy checkout tuple for a ₹1 order; verify it; change only internal payment_id to a pending ₹1,000 record and replay the same tuple. Second record becomes captured and its escrow funded. There is no comparison to its stored order ID, requester ownership or unique provider payment constraint. A bad replay can also downgrade captured to failed. Impact: payment proof is not bound to the amount/obligation being credited. Fix: load/lock record scoped to payer, compare submitted order ID with stored ID, HMAC the stored order ID using compare_digest, confirm amount/currency/capture through provider-backed data, unique provider IDs, and an idempotent terminal-state rule. Timing exploitation of the current nonconstant comparison is UNVERIFIED.
+
+**F07 — Missing locks/idempotency cause concurrent double processing and ledger drift**  
+Type: IMPLEMENTED BUG. Location: `backend/app/services/escrow_service.py:108–149`; `backend/app/services/wallet_service.py:90–112`, `131–164`. Evidence: T53–T54 on PostgreSQL.
+
+Reproduce: use the barrier-based tests to let two independent sessions read the same approved milestone/escrow before either writes. Both releases succeed, with two freelancer credit entries. Separately two ₹100 locks against a ₹100 wallet both succeed: transaction sum ₹200, stored escrow balance ₹100. Impact: double-spend, lost updates, unreconcilable obligations. Fix: transaction-scoped row locks in consistent order, conditional state transitions, unique movement keys, atomic ledger and balances. A UI disabled button cannot solve this.
+
+**F08 — Financial operations commit partially, then conceal failure**  
+Type: IMPLEMENTED BUG. Location: `backend/app/services/escrow_service.py:82–91`, `149–166`, `195–205`; `backend/app/services/invoice_service.py:182–192`; `backend/app/services/dispute_service.py:98–119`. Evidence: T15–T16, T43.
+
+Reproduce: fund with zero wallet via payment/escrow service; state commits FUNDED despite failed lock. Inject wallet transfer failure after approval; release returns 200, milestone RELEASED, freelancer balance ₹0. Impact: UI says secured/paid/refunded when the corresponding money state did not happen; ordinary retries often cannot repair it. Fix: one transaction for state, ledger and balances; helpers flush rather than independently commit; errors roll back and surface; notifications use an outbox after commit. Separate external payment capture from wallet funding so a successful gateway deposit is not also charged against an existing wallet.
+
+### High
+
+**F09 — Escrow conservation, amount validation and currency arithmetic are not enforced**  
+Type: IMPLEMENTED BUG. Location: `backend/app/services/escrow_service.py:127–147`, `184–193`; `backend/app/services/wallet_service.py:135`, `185`; `backend/app/schemas/invoice.py:35–42`; `backend/app/schemas/milestone.py:29–35`; `backend/app/services/payment_service.py:88–92`. Evidence: T12–T14, T22, T57–T58.
+
+Reproduce: fund ₹100 with milestone ₹150 and release; freelancer gets ₹150. Fund ₹100 with sole milestone ₹40; release marks fully_released despite ₹60 residual. Negative PUT persists -₹100 before output validation fails. ₹0.29 order becomes 28 paise. Currency fields accept arbitrary strings while wallets default INR. Impact: money creation/destruction, stranded remainder, inaccurate charges and cross-currency balances. Fix: integer paise or bounded Decimal through every layer, finite positive amounts, INR-only validation until true multicurrency, exact milestone-total checks, funded-term immutability, and released+refunded ≤ funded with no zero-clamping to hide deficits. Update validation must run before commit.
+
+**F10 — Disputes do not reliably freeze money or create an actionable case**  
+Type: IMPLEMENTED BUG. Location: `backend/app/services/dispute_service.py:30–67`; `backend/app/services/milestone_service.py:192–210`, `158–187`; `backend/app/services/dispute_service.py:25–27`. Evidence: T23–T26, T32, C05.
+
+Reproduce: POST `/disputes/` on submitted work; milestone remains submitted, release or 25h invoice read pays out. Any client can raise against another project's milestone. Alternate `/milestones/{id}/dispute` sets disputed but creates no Dispute row for admins. Freelancer's `/disputes/my` remains empty. Impact: objections do not protect funds, unrelated users can interfere, and freelancers cannot see/answer the case in their list. Fix: one atomic dispute operation verifying ownership/state, creates case, reserves/freeze amount; every release/refund/job checks unresolved case; both participants see the case, admin access audited.
+
+**F11 — Admin review can reopen resolved disputes and pay twice; decision lost**  
+Type: IMPLEMENTED BUG. Location: `backend/app/services/dispute_service.py:98–119`, `124–129`. Evidence: T28; `:112–115`.
+
+Reproduce: ₹100 project with ₹40/₹60 milestones; resolve first dispute to release ₹40; call review again; resolve-release again. Both succeed, freelancer balance becomes ₹80 for that ₹40 milestone. Decision prefix is then overwritten by plain notes, with final status only resolved. Impact: repeated settlement and non-reviewable decisions; global self-admin bug makes admin precondition trivial. Fix: terminal dispute states immutable, expected-state compare-and-set, unique settlement reference per decision/milestone, decision stored in separate enum plus append-only audit event.
+
+**F12 — Cancellation and termination defeat payment protection; partial refunds strand other work**  
+Type: IMPLEMENTED BUG. Location: `backend/app/services/invoice_service.py:135–148`, `151–194`; `backend/app/services/escrow_service.py:192–193`. Evidence: T19–T20, T29.
+
+Reproduce: cancel an IN_PROGRESS invoice → 200 with no refund settlement; submit completed work → client terminate → entire unpaid submission refunded without adjudication. Resolve-refund first ₹40 of ₹100 → whole escrow marked refunded; remaining ₹60 cannot release. Impact: freelancer can deliver and lose protection; client residual can get stuck. Fix: explicit allowed cancellation matrix; mutual agreement or dispute for submitted/approved work; refund actual reserved residual atomically; partial-refund accounting/state and activation of subsequent milestones; never suppress refund failure.
+
+**F13 — Fresh migrations produce an unusable application schema**  
+Type: IMPLEMENTED BUG. Location: `backend/alembic/versions/f1fb32045cbc_initial_tables.py:73–89`, `96`; `backend/alembic/versions/e9819e7a4f9f_add_resolved_to_dispute_status_enum.py:21–24`; `backend/app/models/milestone.py:47`. Evidence: `migration-schema-check.log`, `smoke.json`.
+
+Reproduce: fresh PostgreSQL, alembic upgrade head, ORM query Milestone → UndefinedColumn submission_notes. Cast/store resolved dispute enum → InvalidTextRepresentation. Dashboard returns 500 even on a fresh empty account because it queries milestones. Impact: README deployment cannot support the financial workflow; SQLite create_all tests conceal it. Fix: new additive migrations for the missing column and enum, schema-drift check in CI, tests on upgrade-from-zero and current snapshot. Existing destructive downgrades drop financial tables; restrict operational downgrade/restore policy. Downgrade execution was not tested.
+
+**F14 — Webhook acknowledgement is not a recoverable accounting protocol**  
+Type: IMPLEMENTED BUG. Location: `backend/app/services/webhook_service.py:30–61`, `91–107`; `backend/app/api/v1/webhook.py:25–62`. Evidence: T41–T45, T60.
+
+Reproduce: capture marks Payment captured and commits; inject a crash before funding. Retry returns already_processed, escrow stays created forever. Valid signed event amount 1 funds a stored ₹100 payment. refund.processed merely flips Payment status; escrow/wallet unchanged. Impact: captured funds disappear from usable accounting or incorrect obligations become funded; refunds are misrepresented. Fix: durable verified-event inbox keyed by provider event ID, state-monotonic idempotent processing, amount/currency binding, transactionally coupled ledger/application state, recoverable retry and refund reconciliation. Razorpay documents duplicate and out-of-order delivery and event IDs [Razorpay webhook guidance](https://razorpay.com/docs/webhooks/validate-test/). Sequential and one selected concurrent duplicate schedule pass; crash consistency does not.
+
+**F15 — Cross-project sensitive records readable by unrelated users**  
+Type: IMPLEMENTED BUG. Location: `backend/app/api/v1/invoices.py:42–78`; milestones `:38–57`; escrow `:16–35`; payments `:75–83`; disputes `:54–62`. Evidence: T07.
+
+Reproduce: log in as outsider and GET known invoice/milestone/escrow/dispute IDs; 200 with participant emails, deliverables and financial/case details. Invoice GET additionally triggers overdue release. Impact: client/freelancer confidentiality and control fail. UUIDs are not authorization. Fix: shared invoice-participant/admin policy before data access or mutation; marketplace returns an explicitly public projection, not full invoices. Wallet reads and chat/application participant checks are correctly scoped in tested paths.
+
+**F16 — Auto-approval is visitor-triggered, nonrecoverable and not tied to an agreed deadline policy**  
+Type: IMPLEMENTED BUG. Location: `backend/app/api/v1/invoices.py:54–57`; `backend/app/services/milestone_service.py:158–189`; `frontend/src/pages/InvoiceDetailPage.jsx:1071–1082`. Evidence: T30–T33, T62.
+
+Reproduce: age submission 25h without GET: no job exists to process it. On GET it approves first, then suppresses release failure; subsequent GET sees approved and never retries. Open Dispute rows do not stop this. UI project rules state payment only after client approval, without this exception. Impact: payout depends on traffic and errors; clients can lose dispute opportunity. Fix: durable scheduler with row-claimed jobs, stored contractual deadline, notifications/reminders, freeze checks, atomic idempotent settlement and retryable failures. Use timezone-aware UTC stored deadlines; current naive timestamps are assumed UTC rather than validated. Actual many-worker/restart scheduler behavior is UNVERIFIED because no scheduler exists.
+
+**F17 — No real withdrawal/payout or provider refund execution**  
+Type: MISSING FEATURE. Location: not present; bounded evidence: `backend/app/services/wallet_service.py:119–201`, `backend/app/api/v1/wallet.py:16–55`, route inventory; `frontend/src/pages/WalletPage.jsx:334`.
+
+Reproduce: complete a project and inspect all wallet routes; no bank/UPI beneficiary, withdrawal, payout status or provider transfer exists. Refund service only increases an internal balance; no Razorpay refund API call. Impact: “paid” does not mean freelancer received money, nor does “refunded” mean customer recovered it. Fix: authorized payment-partner settlement design, verified beneficiaries, KYC gates, idempotent payout/refund requests, pending/success/failure/reversal states, fees and reconciliation. Keep wallet credit visibly distinct from bank settlement.
+
+**F18 — Regulated custody/escrow operating model is not established**  
+Type: MISSING FEATURE. Location: not present in repository; `README.md:45`, `48`, `563`; `backend/app/models/escrow.py:20–43` is only a database record.
+
+Reproduce/review: trace funds from checkout through capture to eventual freelancer bank account; repository stops at internal balances and contains no banking agreement, authorized-PA allocation, escrow-bank arrangement or settlement controls. Impact: a label “escrow” does not establish legal safeguarding or custody rights. Fix: legal and payment-partner review of actual fund flow, who is merchant/PA, authorization responsibility, escrow account, permissible credits/debits, merchant due diligence, settlement periods and grievance handling before real funds. India's 2025 PA Directions address these matters; non-bank PA authorization and bank escrow rules may apply depending on the operating model [RBI Directions](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12896). Whether PaySure itself needs authorization, or can operate entirely through an authorized partner, is **UNVERIFIED**. This is a release gate requiring legal review, not a conclusion that a law has already been violated.
+
+**F19 — Fraud, chargeback and beneficiary-risk controls absent**  
+Type: MISSING FEATURE. Location: not present; `backend/app/models/user.py:25–40`; `backend/app/api/v1/webhook.py:18–22`; `README.md:563`.
+
+Reproduce/review: create accounts, use fabricated money or colluding client/freelancer transactions, then look for KYC/beneficiary match, velocity caps, duplicate-identity checks, chargeback events, reserve/debt recovery or AML review. None is implemented. Impact: no defense or loss allocation for stolen funding/chargebacks after release; unlimited dummy account creation compounds it. Actual external AML processes UNVERIFIED. Fix: partner-backed KYC/KYB, verified payout ownership, transaction/withdrawal limits and holds, chargeback intake and reserve policy, sanctions/AML and investigation workflow suited to approved operating model.
+
+**F20 — No immutable money ledger or database conservation backstop**  
+Type: MISSING FEATURE. Location: `backend/app/models/wallet.py:54–56`, `63–100`; escrow `:32–34`; payment `:35–40`; `evidence/db-constraints.json`. Evidence: T52–T54, T57.
+
+Reproduce: direct local DB update to wallet -1 commits; duplicate-release/lock tests produce ledger/balance disagreement. WalletTransaction has no signed direction, counterparty account, milestone/provider event/idempotency reference or DB immutability rule. “release” means both outgoing and incoming. Impact: cannot reliably prove who is owed money or reconstruct balances. Fix: balanced append-only journal with unique business-event keys, explicit debit/credit accounts and correction entries; database nonnegative/conservation checks and indexes; derive/reconcile materialized balances. FKs and several unique constraints do exist—do not remove them. Migrated applications have a pair uniqueness constraint missing from ORM metadata. Most relationship/filter FKs lack dedicated indexes; scale impact not load-tested.
+
+**F21 — Dependency security and test-install baseline are not deployable as documented**  
+Type: IMPLEMENTED BUG. Location: `backend/requirements.txt:1–49`; `frontend/package-lock.json`; `backend/conftest.py:112`. Evidence: pip/npm audit JSON, existing test logs.
+
+Reproduce: run pip-audit -r requirements.txt: 51 advisory entries, **29 unique package/advisory-ID pairs across 14 packages**. npm audit: **37 affected package reports: 2 critical, 26 high, 7 moderate, 2 low**. Critical npm reports include @clerk/shared and proxy-addr; direct flagged packages include @clerk/react, axios, react-router-dom, postcss, shadcn and Vite. These are scanner classifications, not 37 proven production exploits; SSR/server middleware/CLI advisories may not be reachable from this SPA, and Axios is unused. Python no-fix entries include ecdsa and python-jose in current scanner output. Declared install also lacks httpx/async/provider SDKs and pins incompatible passlib/bcrypt. Impact: avoidable security exposure and misleading green test expectations. Fix: triage reachability, remove unused dependencies/production CLI packages, update compatible dependency groups and lockfile, replace no-fix affected code paths/libraries as needed, declare extras, and rerun PostgreSQL/security suite. Do not apply npm audit fix --force blindly; it proposes a major shadcn change. Exact scanner output is retained for review.
+
+**F22 — No recovery when payment webhooks are lost, delayed or inconsistent**  
+Type: MISSING FEATURE. Location: not present; `backend/app/services/payment_service.py:32–112`; `backend/app/services/webhook_service.py:25–109`; route/source search inventories.
+
+Reproduce/review: create order; assume payment succeeded at provider but callback/webhook is lost. There is no periodic provider status query, aging-pending queue, bank/gateway/ledger reconciliation, mismatch alert, or operator repair workflow. Additional orders may be created for terminal/active invoices without a state check. Impact: funds/obligations can remain mismatched indefinitely, and duplicate charges have no recovery path. Fix: persist payment attempts and provider references; poll/reconcile aged pending and daily balances, deduplicate terminal states, repair through audited compensating entries, and define timeout/refund behavior.
+
+### Medium
+
+**F23 — Dashboard/admin totals do not describe the money actually moved**  
+Type: IMPLEMENTED BUG. Location: `backend/app/services/dashboard_service.py:36–41`, `63–68`; `backend/app/services/payment_service.py:239–245`; `backend/app/api/v1/admin.py:36–39`, `89–109`. Evidence: T52.
+
+Reproduce: release ₹100 through wallet path → freelancer wallet ₹100, dashboard Total Earned ₹0. Release service never creates PaymentType.release rows; admin transactions sees only Payment. Created-but-unfunded escrow can be counted as locked by dashboard's unfiltered residual sum. Impact: users/admins cannot verify protection or earnings. Fix: use one authoritative journal/read model, include all event types, filter effective funded balances, and reconcile display totals against financial invariants.
+
+**F24 — Email notification paths silently fail and interpolate unescaped user content**  
+Type: IMPLEMENTED BUG. Location: `backend/app/services/email_service.py:39–70`, `95–98`, `174–178`; `backend/app/api/v1/chat_ws.py:88–91`. Evidence: undeclared SDKs; nonexistent adapter method.
+
+Reproduce: enable sendgrid/resend on declared install → import fails and only logs; send chat to offline participant → AttributeError caught. User-controlled titles/text are interpolated directly into HTML emails. Impact: users can miss a short approval/dispute deadline; HTML content can spoof email presentation. Inbox script execution is UNVERIFIED. Fix: declare provider extras and validate config, call module helper, escape template values, transactional notification outbox/retries/delivery status; block deadline activation until agreed notification policy is met.
+
+**F25 — Clients can apply as freelancers; assignment is not one atomic transition**  
+Type: IMPLEMENTED BUG. Location: `backend/app/api/v1/applications.py:28–40`; `backend/app/services/application_service.py:30–45`, `123–152`. Evidence: T50–T51.
+
+Reproduce: outsider with client role POSTs application to a funded job → 200 and appears as freelancer applicant. Approval commits assignment before rejecting others, with no row lock. Impact: role-based promises fail; race/crash can leave inconsistent selection. Concurrent assignment is source-supported risk, not reproduced. Fix: require freelancer role/eligibility, lock invoice, conditionally accept once and reject others in same transaction; align application unique constraints in ORM/migrations. Decide and document whether unfunded applications are intended.
+
+**F26 — WebSocket lifecycle/abuse protections incomplete**  
+Type: IMPLEMENTED BUG. Location: `backend/app/api/v1/chat_ws.py:35–39`, `56–78`; `backend/app/schemas/message.py:6–10`; `backend/app/services/websocket_manager.py:9–10`. Evidence: T46–T49.
+
+Reproduce: deactivate participant in DB, then connect with their token → accepted and message stored. A 100,001-character REST message is accepted. Missing content/non-object JSON can escape unhandled; no application-level WS rate/size limit. Room registry is process-local, so cross-worker broadcasting is absent by design; not deployed-tested. Impact: deactivation does not revoke chat access, storage/notification abuse, unreliable communication. Fix: active/account/session checks, bounded schema and websocket frame limit, per-user/message rate quotas, safe parsing/errors, token refresh/revalidation and shared pub/sub. Query-string bearer tokens also need access-log redaction or short-lived WS tickets.
+
+**F27 — Default rate limit not wired globally; headers and deployment protections unverified**  
+Type: IMPLEMENTED BUG. Location: `backend/app/core/limiter.py:4`; `backend/app/main.py:34–45`; `backend/app/core/config.py:9–10`; `backend/app/db/session.py:13`. Evidence: C01–C04, C06.
+
+Reproduce: 205 `/health` calls all return 200; only decorated payment/deposit routes enforce limits. Responses have no CSP/HSTS/nosniff headers. DEBUG controls SQL parameter logging and docs independently of APP_ENV; production config must explicitly set it false. Impact: route scraping/resource abuse and potential PII log exposure. Fix: global limiter middleware/shared store, identity+IP limits and safe proxy configuration; frontend/reverse-proxy CSP/security headers and TLS; production startup config validation and redaction. Actual hosted TLS, WAF and headers UNVERIFIED. Public /openapi.json with DEBUG=False is low severity documentation inconsistency, not itself an exploit.
+
+**F28 — No complete cancellation, inactivity, revision or dispute-timeout policy**  
+Type: MISSING FEATURE. Location: not present; `backend/app/services/invoice_service.py:151–194`; `backend/app/services/milestone_service.py:123–189`; `backend/app/models/dispute.py:37–59`.
+
+Reproduce/review: freelancer abandons before submission; client repeatedly rejects; admin leaves dispute unresolved; user asks for a negotiated partial milestone split. No abandonment deadlines, bounded revision cycles, structured evidence window, appeal/escalation deadline or partial award model exists. Impact: funds/work can be held indefinitely, or users resort to unsafe unilateral termination. Fix: agreed per-state exit matrix, mutual amendment/cancellation, progress and inactivity notices, evidence/submission versions, capped/escalating revision cycles, adjudication SLA with reassignment and explicit partial release/refund amounts. Do not use auto-release as a substitute for adjudicating contested work.
+
+**F29 — Fees, tax and legally useful invoicing absent**  
+Type: MISSING FEATURE. Location: not present; `backend/app/models/invoice.py:28–44`; `backend/app/services/wallet_service.py:149–164`.
+
+Reproduce/review: invoice/release a project and look for platform fee, gateway fee, GST identifiers/rate/place-of-supply, TDS/TCS allocation, withholding certificates, tax invoice/credit-note records. None exists. Impact: gross promise, net payout and refund amount cannot be reconciled once fees/taxes apply; financial reporting may be wrong. Fix: accountant-approved fee/tax rules and versioned line items, seller/client legal identity, GST/withholding determination, rounding, net/gross ledger entries and invoice/credit-note generation. Applicability and current rates must be reviewed for the actual structure; this audit makes no tax-liability determination. Official context: [Income Tax section 194-O](https://www.incometaxindia.gov.in/w/section-194-o-7), [CBIC e-commerce guidance](https://cbic-gst.gov.in/hindi/sectoral-faq.html). Do not copy historical FAQ rates into code.
+
+**F30 — Privacy/account closure and retention policy absent**  
+Type: MISSING FEATURE. Location: not present; `backend/app/models/user.py:25–40`; `backend/app/api/v1/users.py:94–103`; `backend/app/services/user_service.py:72–76`; `frontend/src/App.jsx:22–46`.
+
+Reproduce/review: request self-service export/closure/erasure or attempt admin deletion while financial records reference user. There is no rights-request process, settled-account closure check or pseudonymization/retention workflow; existing FKs can make raw deletion fail rather than produce a safe closure. Deletion with funded data was not executed; behavior beyond source/FKs is UNVERIFIED. Impact: PII exposure (F15), inability to handle closure while preserving financial obligations, unclear retention. Fix: minimize PII, participant access, audited export/consent/rights workflow, account freeze and settlement before closure, lawful ledger retention with pseudonymization. MeitY's 2025 Rules have phased commencement; applicability/effective duties as of launch require review, not a blanket claim all duties already apply [official Rules, commencement at p24](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf).
+
+**F31 — No operational detection or tested recovery for money failures**  
+Type: MISSING FEATURE. Location: not present; `backend/app/core/logging.py:14–20`; `backend/app/api/v1/admin.py:94–110`; source/route inventory.
+
+Reproduce/review: trigger the injected wallet or webhook failure; money state diverges without a reconciliation alert, durable incident queue or repair action. No repository backup schedule, restore drill, monitoring, tracing, error tracker, journal audit archive or incident runbook. Impact: silent losses can accumulate undetected. External hosting backups/monitoring UNVERIFIED. Fix: balance invariant alarms, payment-aging reports, immutable actor/audit events, structured correlation IDs, retried outbox/inbox metrics, tested encrypted backups/PITR and documented audited recovery.
+
+**F32 — Frontend can report success for incomplete invoice creation**  
+Type: IMPLEMENTED BUG. Location: `frontend/src/pages/CreateInvoicePage.jsx:71–104`; `frontend/src/lib/api.js:26–27`; `backend/app/utils/exceptions.py:9–15`.
+
+Reproduce from source: invoice POST succeeds, any milestone POST returns HTTP 4xx/5xx; fetch resolves, Promise.all succeeds, UI navigates away without checking responses. Freelancer creation also omits client_id. HTTP helper reads detail/message but backend uses error, hiding useful failure explanation. Impact: project can lack agreed milestones or a payable client, and users see ambiguous failures. Full browser reproduction UNVERIFIED; JavaScript flow is explicit. Fix: atomic backend invoice+milestones command with participant IDs and reconciled totals; frontend checks every response and reports backend error; do not advertise success before all required data exists.
+
+**F33 — Locked-role update and README frontend configuration cause runtime failures**  
+Type: IMPLEMENTED BUG. Location: `backend/app/api/v1/users.py:45–49`; `backend/app/services/user_service.py:58–60`; `frontend/src/lib/api.js:6`; `README.md:447`. Evidence: T05, local Vite module/smoke.
+
+Reproduce: onboarded user PUT role → route changes it to None; exclude_unset still includes field; DB NOT NULL yields 500. Configure frontend exactly per README with VITE_API_BASE_URL; code reads VITE_API_URL and constructs wrong URL. Impact: basic account/update/use flows fail; support confusion. Fix: reject role edits or remove key from update dict (not set null), remove is_onboarded from self-update; align env docs/template and validate required Vite URL at startup.
+
+### Low
+
+**F34 — Reviews and UI links overstate delivered functionality**  
+Type: MISSING FEATURE. Location: `backend/app/services/rating_service.py:23–24`; `backend/app/models/rating.py:17–28`; `frontend/src/components/ui/UserAvatarDropdown.jsx:130–131`; `frontend/src/pages/WalletPage.jsx:334`.
+
+Reproduce: freelancer attempts rating → client-only guard; Profile/Settings only close menu; wallet says ready to withdraw with no payout route. Impact: trust and usability mismatch (payout safety itself is High F17). Fix: implement role-direction review identity/uniqueness, real account pages or accurate labels, and remove unsupported claims until features exist.
+
+**F35 — Documentation/package housekeeping masks the real integration baseline**  
+Type: IMPLEMENTED BUG. Location: `README.md:15`, `186`, `332`, `383`, `393`; `backend/pyproject.toml:3`, `14`; lint log.
+
+Reproduce/review: MIT badge targets absent LICENSE; wrong table count/WS/API-env path; Node range oversimplified; pyproject points to README.md while actual file is README.MD; declared build-backend `setuptools.backends.legacy:build` is atypical and wheel packaging was not tested (**UNVERIFIED**). Lint fails 34 errors/2 warnings. Impact: onboarding/release tooling unreliable, but lower priority than money flaws. Fix: correct verified docs/counts/versions/paths, add actual license if intended, validate standard build backend/README metadata, fix lint and make CI enforce the supported install path.
+
+### Concrete implementation patterns (proposals only; no code applied)
+
+Use these as design sketches; integrate with the actual Clerk configuration and transaction ownership, then test. They are not drop-in complete fixes.
+
+```python
+# Financial input: use Decimal at boundary, integer paise internally.
+from decimal import Decimal
+from typing import Annotated, Literal
+from pydantic import BaseModel, Field
+Money = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2,
+                                allow_inf_nan=False)]
+class MilestoneTermsUpdate(BaseModel):
+    title: str | None = None
+    amount: Money | None = None
+    # no status; service separately enforces draft-only economic changes
+class OnboardingRequest(BaseModel):
+    role: Literal['client', 'freelancer']
+    # no is_onboarded; server transitions false -> true once
+
+def to_paise(amount: Decimal) -> int:
+    return int(amount * 100)  # amount validated for <= 2 decimal places
+```
+
+```python
+# JWT: trust configured issuer/JWKS, never a caller-selected URL.
+payload = jwt.decode(
+    token, configured_jwks, algorithms=['RS256'],
+    issuer=settings.CLERK_ISSUER,
+    options={'require_exp': True, 'require_sub': True, 'require_iss': True},
+    # Supply audience=settings.CLERK_AUDIENCE if your issued token uses aud.
+)
+# Validate approved azp/origins and required claims for your Clerk token type.
+```
+
+```python
+# Checkout verification: all identifiers belong to the loaded payment.
+if payment.escrow.invoice.client_id != current_user.id:
+    raise HTTPException(403, 'Not authorized')
+if data.razorpay_order_id != payment.razorpay_order_id:
+    raise HTTPException(400, 'Order mismatch')
+expected = hmac.new(secret, (
+    payment.razorpay_order_id + '|' + data.razorpay_payment_id
+).encode(), hashlib.sha256).hexdigest()
+if not hmac.compare_digest(expected, data.razorpay_signature):
+    raise HTTPException(400, 'Invalid signature')
+# Do not change an already captured payment to failed on invalid input.
+# Require unique provider payment ID and atomic/idempotent processing.
+```
+
+```python
+# Sketch: own ONE transaction; helpers must not commit independently.
+with session.begin():
+    milestone = session.execute(
+        select(Milestone).where(Milestone.id == milestone_id).with_for_update()
+    ).scalar_one()
+    escrow = session.execute(
+        select(Escrow).where(Escrow.invoice_id == milestone.invoice_id)
+        .with_for_update()
+    ).scalar_one()
+    # Lock wallet/account rows in globally consistent UUID order.
+    authorize_release(actor, milestone)
+    ensure_no_open_dispute(session, milestone.id)
+    if milestone.status == MilestoneStatus.released:
+        return previously_recorded_result(session, milestone.id)
+    require(milestone.status == MilestoneStatus.approved)
+    require(escrow.available_paise >= milestone.amount_paise)
+    # UNIQUE movement_key protects retries as well as concurrent workers.
+    append_balanced_journal(session, movement_key=f'release:{milestone.id}', ...)
+    update_balances_and_states(session, milestone, escrow)
+    enqueue_notification_outbox(session, milestone)
+```
+
+`available_paise`, journal/outbox helpers and explicit actor policy are proposed additions. The final implementation must account for SQLAlchemy's already-started transaction after auth lookups; do not mechanically nest this block inside existing per-helper commits.
+
+### Phase 5 state/exit coverage checklist
+
+| Scenario | Actual support / gap | Evidence / finding |
+|---|---|---|
+| Cancel draft/sent | Exists, but update/cancel state protections weak | F12; invoice_service `:135–148` |
+| Cancel funded before assignment | Client terminate exists; zero milestones means refund amount stays zero | invoice_service `:174–189`; F12 |
+| Cancel after partial release | Attempts refund of pending/in-progress/submitted sums; mismatch/error handling unsafe | F09, F12 |
+| Client cancels after work submitted | Unilateral refund allowed; not fair settlement | T20; F12 |
+| Client goes silent after submission | GET-only 24h release; no agreed persistent deadline processor | F16 |
+| Client silent before funding/approval dispute | No general expiry/reminder/escalation policy | F28 |
+| Freelancer abandons/goes silent | Client may terminate; no deadline, notice or adjudication path for freelancer rights | F12, F28 |
+| Partial milestone release/refund | Only whole milestone decision; partial escrow refund blocks remaining work | T29; F28 |
+| Milestone revisions/rejections | Unlimited repeats, feedback in description, no version/evidence history | milestone_service `:145–152`; F28 |
+| Dispute evidence/deadline/admin never responds | Description/notes only; no evidence objects, SLA or appeal/escalation | dispute model `:37–59`; F28 |
+| Fees/commission/GST/TDS/invoicing | Not implemented | F29 |
+| Actual bank/UPI payout and refund | Not implemented; internal credits only | F17 |
+| KYC/withdrawal limits/payout failures | Not implemented | F17, F19 |
+| Failed/time-out/lost webhook | Failure status handler exists; no reconciliation | F14, F22 |
+| Fake accounts/collusion/chargebacks/AML | Not implemented; auth bug makes fake accounts trivial | F01, F19 |
+| Account deletion while funds locked | Raw admin delete, FK dependencies, no safe closure workflow | F30 |
+| Backups/monitoring/audit/alerts | Console logs/row lists only in repo; external controls UNVERIFIED | F20, F31 |
+| Concurrent funds movement | Reproduced ledger drift | T53–T54; F07 |
+| Currency/amount/rounding | Arbitrary currencies, float conversion, missing upper/finite/update guards | T22, T58; F09 |
+| 24h timezones | Aware UTC timestamps used; naive times assumed UTC; no scheduled execution | milestone_service `:170–174`; F16 |
+| Regulatory escrow/PA classification | Needs actual funds-flow and legal/payment-partner review | F18; official RBI source |
+
+### Other checks and limits
+
+- **SQL injection:** ORM parameterized filters dominate. Scoped raw-SQL search found static migration SQL, not request-interpolated queries. No exploitable SQL injection identified in reviewed routes. This is source-review evidence, not a full SQLi penetration test.
+- **Frontend XSS:** Chat text rendered as JSX text (`InvoiceDetailPage.jsx:336–337`); no dangerouslySetInnerHTML/innerHTML/eval or app-written localStorage/sessionStorage token use found in src. File links accept arbitrary strings (`:340`; message schema `:9`), so allowlisted URL protocols/domains are advisable. Actual executable stored-XSS exploit **UNVERIFIED**; do not claim React escaping is absent. Email HTML injection is separate F24.
+- **Secrets:** Redacted pattern scan covered 11 reachable commits and 239 blobs, six placeholder credential-URL hits, no non-placeholder match in the checked patterns. Only `.env.example` appears in reachable history. It is not an exhaustive entropy scan, and absence of leaked credentials is **UNVERIFIED** beyond those patterns. No real secret was printed or tested. Vite source references only public config keys; production bundle secrets **UNVERIFIED**.
+- **JWT:** RS256-only and expiry of present exp claims pass; absent exp, issuer/audience trust and test bypass fail. JWKS cache has 300s TTL with indefinite stale fallback on fetch failure and no explicit unknown-kid forced refresh (`security.py:29–55`); availability/security of real rotations UNVERIFIED.
+- **Database:** Actual FKs, unique invoice number, unique escrow-per-invoice, wallet-per-user, dispute-per-milestone, rating-per-invoice and rating range check exist. No monetary checks or unique provider IDs/journal keys. Index inventory retained. No claim that all constraints are absent.
+- **Security headers and OpenAPI:** Missing at app layer verified; production proxy may add them, UNVERIFIED. Public OpenAPI is not itself a funds compromise.
+- **Dependency advisories:** Reported tool results retained verbatim. Production reachability/exploitation of each advisory is UNVERIFIED; critical source flaws above were separately reproduced.
+
+## 5. Top 10 fixes in priority order
+
+| Priority | Fix | Effort | Required acceptance evidence |
+|---|---|---|---|
+| 1 | Remove test auth and fix trusted Clerk issuer/JWKS/claims; prevent all self-admin paths | Medium | T02–T04, T55–T56 reject; T63 still passes; onboarding cannot reset role. |
+| 2 | Disable synthetic production deposits/mock capture; fail closed on provider configuration | Small | T06/T40 reject; only verified isolated provider event can create a backed credit. |
+| 3 | Centralize participant/role authorization and remove state/amount mass assignment | Medium | T07–T11/T21–T24 reject; marketplace projection cannot disclose private data. |
+| 4 | Rebuild settlement as one locked, idempotent ledger transaction with exact paise | Large | T12–T16, T22, T53–T54, T57–T58 pass across concurrent/failure schedules. |
+| 5 | Bind provider order/payment/payer/amount; durable webhook inbox plus reconciliation | Large | T36–T45/T61 pass; event-loss, out-of-order, duplicate and crash tests reconcile. |
+| 6 | Unify disputes/freeze, immutable adjudication, cancellation and partial refunds | Large | T23–T29/T32/C05 pass; all exit states and abandonment rules specified/tested. |
+| 7 | Repair migrations and repeatable dependencies/CI baseline | Medium | Fresh migrated PostgreSQL flow succeeds; declared install tests pass; security advisories triaged; lint green. |
+| 8 | Implement durable deadline jobs and reliable lifecycle notification delivery | Medium | T33/T62 pass; restart/multi-worker/notification-failure tests; signed/agreed deadline policy. |
+| 9 | Establish authorized escrow/payout/refund operating model, KYC and fraud controls | Large | Legal/payment-partner signoff; test-mode bank/payout/refund/reversal and reconciliation evidence before live. |
+| 10 | Add complete operational accounting, privacy/closure, tax/fees and recovery controls | Large | Correct dashboards; immutable admin journal; restore drill/invariant alerts; reviewed privacy/tax design. |
+
+Effort labels are relative implementation scope, not time estimates. Items 1–8 do not substitute for the operating-model and real-settlement gates in 9–10.
+
+## 6. Final verdict
+
+**No.** There are reproduced paths to fabricate balances, self-appoint admin, approve/release somebody else's milestone, replay payment proof against a larger invoice, pay a resolved milestone twice, and lose consistency during concurrent or failed money operations. Fresh migrations also do not produce a usable schema. A passing happy path and the 70 legacy tests with a dependency workaround do not establish escrow safety.
+
+Until these are fixed and retested, describe this as a prototype with simulated balances. Do not represent its wallet rows as protected customer money. Real payment capture, custody, refunds and bank payouts require the missing partner-backed operational design in addition to code repairs. Application code remains unchanged; proposed fixes above are for review only. Final integrity check: git status is empty and the tracked-file manifest is unchanged (`evidence/final-integrity.json`). The temporary PostgreSQL instance was stopped after testing; logs, tests, database files and this report remain under the audit directory.

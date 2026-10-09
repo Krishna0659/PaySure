@@ -1,9 +1,10 @@
+from app.schemas.command import CommandModel
 import uuid
 from datetime import datetime
 from pydantic import BaseModel, field_validator
 
 
-class RatingCreate(BaseModel):
+class RatingCreate(CommandModel):
     invoice_id: uuid.UUID
     rating: int
     review: str | None = None

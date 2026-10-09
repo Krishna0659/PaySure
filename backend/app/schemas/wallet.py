@@ -5,13 +5,13 @@ from app.models.wallet import WalletTransactionType, WalletTransactionStatus
 
 
 class WalletResponse(BaseModel):
-    id: uuid.UUID
+    id: uuid.UUID | None
     user_id: uuid.UUID
     balance: float
     escrow_balance: float
     currency: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: datetime | None
+    updated_at: datetime | None
 
     model_config = {"from_attributes": True}
 

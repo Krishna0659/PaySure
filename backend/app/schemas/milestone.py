@@ -1,50 +1,51 @@
+from app.core.amounts import Amount, INR
 import uuid
 from datetime import datetime
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from app.models.milestone import MilestoneStatus
+from app.schemas.command import CommandModel
 
 
-# ─── Base ───────────────────────────────────────────────────
 class MilestoneBase(BaseModel):
-    title: str
+    title: str = Field(min_length=1, max_length=255)
     description: str | None = None
-    order: int = 1
-    amount: float
+    order: int = Field(default=1, ge=1)
+    amount: Amount
     due_date: datetime | None = None
 
-    @field_validator("amount")
-    @classmethod
-    def amount_must_be_positive(cls, v: float) -> float:
-        if v <= 0:
-            raise ValueError("Milestone amount must be greater than 0")
-        return v
 
-
-# ─── Create ─────────────────────────────────────────────────
-class MilestoneCreate(MilestoneBase):
+class MilestoneCreate(CommandModel, MilestoneBase):
     invoice_id: uuid.UUID
 
 
-# ─── Update ─────────────────────────────────────────────────
-class MilestoneUpdate(BaseModel):
-    title: str | None = None
+class MilestoneUpdate(CommandModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
-    order: int | None = None
-    amount: float | None = None
     due_date: datetime | None = None
-    status: MilestoneStatus | None = None
+
+    @field_validator("title")
+    @classmethod
+    def non_null_title(cls, value):
+        if value is None or not value.strip():
+            raise ValueError("title must not be null or blank")
+        return value
 
 
-# ─── Status Transition (freelancer submits / client approves) ─
-class MilestoneStatusUpdate(BaseModel):
-    # Used for explicit state transitions — submit, approve, dispute
-    status: MilestoneStatus
-
-class MilestoneSubmit(BaseModel):
-    notes: str | None = None
+class MilestoneSubmit(CommandModel):
+    notes: str | None = Field(default=None, max_length=20000)
 
 
-# ─── Response ───────────────────────────────────────────────
+class RejectBody(CommandModel):
+    feedback: str | None = Field(default=None, max_length=20000)
+
+
+class DisputeBody(CommandModel):
+    reason: str = Field(
+        default="Client requested milestone review", min_length=1, max_length=2000
+    )
+    description: str | None = Field(default=None, max_length=20000)
+
+
 class MilestoneResponse(MilestoneBase):
     id: uuid.UUID
     invoice_id: uuid.UUID
@@ -55,5 +56,4 @@ class MilestoneResponse(MilestoneBase):
     released_at: datetime | None
     created_at: datetime
     updated_at: datetime
-
     model_config = {"from_attributes": True}

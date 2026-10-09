@@ -1,0 +1,127 @@
+2026-10-08 02:09:52 | INFO     | paysure | Logging initialized — level: INFO
+2026-10-08 02:09:52 | INFO     | paysure | PaySure started in development mode
+..........2026-10-08 02:09:52 | INFO     | paysure | PaySure started in development mode
+2026-10-08 02:09:52 | INFO     | httpx | HTTP Request: GET http://testserver/openapi.json "HTTP/1.1 200 OK"
+2026-10-08 02:09:52 | INFO     | httpx | HTTP Request: GET http://testserver/health "HTTP/1.1 200 OK"
+2026-10-08 02:09:52 | INFO     | httpx | HTTP Request: GET http://testserver/health "HTTP/1.1 400 Bad Request"
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> f1fb32045cbc, initial_tables
+INFO  [alembic.runtime.migration] Running upgrade f1fb32045cbc -> e9819e7a4f9f, add resolved to dispute status enum
+INFO  [alembic.runtime.migration] Running upgrade e9819e7a4f9f -> 764af9beae2d, add phone and is_onboarded
+INFO  [alembic.runtime.migration] Running upgrade 764af9beae2d -> e592f87855d5, make freelancer_id nullable
+INFO  [alembic.runtime.migration] Running upgrade e592f87855d5 -> 4d7e8bb217ab, add_messages_and_ratings_tables
+INFO  [alembic.runtime.migration] Running upgrade 4d7e8bb217ab -> a1b2c3d4e5f6, add_wallet_tables
+INFO  [alembic.runtime.migration] Running upgrade a1b2c3d4e5f6 -> b2c3d4e5f6a7, add_applications_table
+INFO  [alembic.runtime.migration] Running upgrade b2c3d4e5f6a7 -> c3d4e5f6a7b8, Add durable administrative security events.
+INFO  [alembic.runtime.migration] Running upgrade c3d4e5f6a7b8 -> d4e5f6a7b8c9, Reconcile the missing column, enum value and existing application constraint.
+INFO  [alembic.runtime.migration] Running upgrade d4e5f6a7b8c9 -> e5f6a7b8c9d0, Explicit creator provenance, public listing copy and bilateral amendments.
+INFO  [alembic.runtime.migration] Running upgrade e5f6a7b8c9d0 -> f6a7b8c9d0e1, Add verified paise journal; retain and quarantine unverified historical totals.
+INFO  [alembic.runtime.migration] Running upgrade f6a7b8c9d0e1 -> a7b8c9d0e1f2, Ensure callers cannot choose sealing transaction IDs.
+INFO  [alembic.runtime.migration] Running upgrade a7b8c9d0e1f2 -> b8c9d0e1f2a3, Persist provider attempts and durable signed inbox.
+INFO  [alembic.runtime.migration] Running upgrade b8c9d0e1f2a3 -> c9d0e1f2a3b4, Immutable case evidence, decisions and versioned work history.
+INFO  [alembic.runtime.migration] Running upgrade c9d0e1f2a3b4 -> d0e1f2a3b4c5, Accepted policy, transactional outbox and leased work.
+INFO  [alembic.runtime.migration] Running upgrade d0e1f2a3b4c5 -> e1f2a3b4c5d6, Provider reservations, reconciliation and risk holds.
+INFO  [alembic.runtime.migration] Running upgrade e1f2a3b4c5d6 -> f2a3b4c5d6e7, Shared per-identity and IP quota buckets.
+INFO  [alembic.runtime.migration] Running upgrade f2a3b4c5d6e7 -> a3b4c5d6e7f8, Retained identity closure and versioned commercial terms.
+INFO  [alembic.runtime.migration] Running upgrade a3b4c5d6e7f8 -> b4c5d6e7f8a9, Persist incident control and worker health; no automatic money enablement.
+INFO  [alembic.runtime.migration] Running upgrade b4c5d6e7f8a9 -> c5d6e7f8a9b0, Immutable provider notification evidence without email addresses or content.
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+..INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> f1fb32045cbc, initial_tables
+INFO  [alembic.runtime.migration] Running upgrade f1fb32045cbc -> e9819e7a4f9f, add resolved to dispute status enum
+INFO  [alembic.runtime.migration] Running upgrade e9819e7a4f9f -> 764af9beae2d, add phone and is_onboarded
+INFO  [alembic.runtime.migration] Running upgrade 764af9beae2d -> e592f87855d5, make freelancer_id nullable
+INFO  [alembic.runtime.migration] Running upgrade e592f87855d5 -> 4d7e8bb217ab, add_messages_and_ratings_tables
+INFO  [alembic.runtime.migration] Running upgrade 4d7e8bb217ab -> a1b2c3d4e5f6, add_wallet_tables
+INFO  [alembic.runtime.migration] Running upgrade a1b2c3d4e5f6 -> b2c3d4e5f6a7, add_applications_table
+INFO  [alembic.runtime.migration] Running upgrade b2c3d4e5f6a7 -> c3d4e5f6a7b8, Add durable administrative security events.
+INFO  [alembic.runtime.migration] Running upgrade c3d4e5f6a7b8 -> d4e5f6a7b8c9, Reconcile the missing column, enum value and existing application constraint.
+INFO  [alembic.runtime.migration] Running upgrade d4e5f6a7b8c9 -> e5f6a7b8c9d0, Explicit creator provenance, public listing copy and bilateral amendments.
+INFO  [alembic.runtime.migration] Running upgrade e5f6a7b8c9d0 -> f6a7b8c9d0e1, Add verified paise journal; retain and quarantine unverified historical totals.
+INFO  [alembic.runtime.migration] Running upgrade f6a7b8c9d0e1 -> a7b8c9d0e1f2, Ensure callers cannot choose sealing transaction IDs.
+INFO  [alembic.runtime.migration] Running upgrade a7b8c9d0e1f2 -> b8c9d0e1f2a3, Persist provider attempts and durable signed inbox.
+INFO  [alembic.runtime.migration] Running upgrade b8c9d0e1f2a3 -> c9d0e1f2a3b4, Immutable case evidence, decisions and versioned work history.
+INFO  [alembic.runtime.migration] Running upgrade c9d0e1f2a3b4 -> d0e1f2a3b4c5, Accepted policy, transactional outbox and leased work.
+INFO  [alembic.runtime.migration] Running upgrade d0e1f2a3b4c5 -> e1f2a3b4c5d6, Provider reservations, reconciliation and risk holds.
+INFO  [alembic.runtime.migration] Running upgrade e1f2a3b4c5d6 -> f2a3b4c5d6e7, Shared per-identity and IP quota buckets.
+INFO  [alembic.runtime.migration] Running upgrade f2a3b4c5d6e7 -> a3b4c5d6e7f8, Retained identity closure and versioned commercial terms.
+INFO  [alembic.runtime.migration] Running upgrade a3b4c5d6e7f8 -> b4c5d6e7f8a9, Persist incident control and worker health; no automatic money enablement.
+INFO  [alembic.runtime.migration] Running upgrade b4c5d6e7f8a9 -> c5d6e7f8a9b0, Immutable provider notification evidence without email addresses or content.
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> f1fb32045cbc, initial_tables
+INFO  [alembic.runtime.migration] Running upgrade f1fb32045cbc -> e9819e7a4f9f, add resolved to dispute status enum
+INFO  [alembic.runtime.migration] Running upgrade e9819e7a4f9f -> 764af9beae2d, add phone and is_onboarded
+INFO  [alembic.runtime.migration] Running upgrade 764af9beae2d -> e592f87855d5, make freelancer_id nullable
+INFO  [alembic.runtime.migration] Running upgrade e592f87855d5 -> 4d7e8bb217ab, add_messages_and_ratings_tables
+INFO  [alembic.runtime.migration] Running upgrade 4d7e8bb217ab -> a1b2c3d4e5f6, add_wallet_tables
+INFO  [alembic.runtime.migration] Running upgrade a1b2c3d4e5f6 -> b2c3d4e5f6a7, add_applications_table
+INFO  [alembic.runtime.migration] Running upgrade b2c3d4e5f6a7 -> c3d4e5f6a7b8, Add durable administrative security events.
+INFO  [alembic.runtime.migration] Running upgrade c3d4e5f6a7b8 -> d4e5f6a7b8c9, Reconcile the missing column, enum value and existing application constraint.
+INFO  [alembic.runtime.migration] Running upgrade d4e5f6a7b8c9 -> e5f6a7b8c9d0, Explicit creator provenance, public listing copy and bilateral amendments.
+INFO  [alembic.runtime.migration] Running upgrade e5f6a7b8c9d0 -> f6a7b8c9d0e1, Add verified paise journal; retain and quarantine unverified historical totals.
+INFO  [alembic.runtime.migration] Running upgrade f6a7b8c9d0e1 -> a7b8c9d0e1f2, Ensure callers cannot choose sealing transaction IDs.
+INFO  [alembic.runtime.migration] Running upgrade a7b8c9d0e1f2 -> b8c9d0e1f2a3, Persist provider attempts and durable signed inbox.
+INFO  [alembic.runtime.migration] Running upgrade b8c9d0e1f2a3 -> c9d0e1f2a3b4, Immutable case evidence, decisions and versioned work history.
+INFO  [alembic.runtime.migration] Running upgrade c9d0e1f2a3b4 -> d0e1f2a3b4c5, Accepted policy, transactional outbox and leased work.
+INFO  [alembic.runtime.migration] Running upgrade d0e1f2a3b4c5 -> e1f2a3b4c5d6, Provider reservations, reconciliation and risk holds.
+INFO  [alembic.runtime.migration] Running upgrade e1f2a3b4c5d6 -> f2a3b4c5d6e7, Shared per-identity and IP quota buckets.
+INFO  [alembic.runtime.migration] Running upgrade f2a3b4c5d6e7 -> a3b4c5d6e7f8, Retained identity closure and versioned commercial terms.
+INFO  [alembic.runtime.migration] Running upgrade a3b4c5d6e7f8 -> b4c5d6e7f8a9, Persist incident control and worker health; no automatic money enablement.
+INFO  [alembic.runtime.migration] Running upgrade b4c5d6e7f8a9 -> c5d6e7f8a9b0, Immutable provider notification evidence without email addresses or content.
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> f1fb32045cbc, initial_tables
+INFO  [alembic.runtime.migration] Running upgrade f1fb32045cbc -> e9819e7a4f9f, add resolved to dispute status enum
+INFO  [alembic.runtime.migration] Running upgrade e9819e7a4f9f -> 764af9beae2d, add phone and is_onboarded
+INFO  [alembic.runtime.migration] Running upgrade 764af9beae2d -> e592f87855d5, make freelancer_id nullable
+INFO  [alembic.runtime.migration] Running upgrade e592f87855d5 -> 4d7e8bb217ab, add_messages_and_ratings_tables
+INFO  [alembic.runtime.migration] Running upgrade 4d7e8bb217ab -> a1b2c3d4e5f6, add_wallet_tables
+INFO  [alembic.runtime.migration] Running upgrade a1b2c3d4e5f6 -> b2c3d4e5f6a7, add_applications_table
+INFO  [alembic.runtime.migration] Running upgrade b2c3d4e5f6a7 -> c3d4e5f6a7b8, Add durable administrative security events.
+INFO  [alembic.runtime.migration] Running upgrade c3d4e5f6a7b8 -> d4e5f6a7b8c9, Reconcile the missing column, enum value and existing application constraint.
+INFO  [alembic.runtime.migration] Running upgrade d4e5f6a7b8c9 -> e5f6a7b8c9d0, Explicit creator provenance, public listing copy and bilateral amendments.
+INFO  [alembic.runtime.migration] Running upgrade e5f6a7b8c9d0 -> f6a7b8c9d0e1, Add verified paise journal; retain and quarantine unverified historical totals.
+INFO  [alembic.runtime.migration] Running upgrade f6a7b8c9d0e1 -> a7b8c9d0e1f2, Ensure callers cannot choose sealing transaction IDs.
+INFO  [alembic.runtime.migration] Running upgrade a7b8c9d0e1f2 -> b8c9d0e1f2a3, Persist provider attempts and durable signed inbox.
+INFO  [alembic.runtime.migration] Running upgrade b8c9d0e1f2a3 -> c9d0e1f2a3b4, Immutable case evidence, decisions and versioned work history.
+INFO  [alembic.runtime.migration] Running upgrade c9d0e1f2a3b4 -> d0e1f2a3b4c5, Accepted policy, transactional outbox and leased work.
+INFO  [alembic.runtime.migration] Running upgrade d0e1f2a3b4c5 -> e1f2a3b4c5d6, Provider reservations, reconciliation and risk holds.
+INFO  [alembic.runtime.migration] Running upgrade e1f2a3b4c5d6 -> f2a3b4c5d6e7, Shared per-identity and IP quota buckets.
+INFO  [alembic.runtime.migration] Running upgrade f2a3b4c5d6e7 -> a3b4c5d6e7f8, Retained identity closure and versioned commercial terms.
+INFO  [alembic.runtime.migration] Running upgrade a3b4c5d6e7f8 -> b4c5d6e7f8a9, Persist incident control and worker health; no automatic money enablement.
+INFO  [alembic.runtime.migration] Running upgrade b4c5d6e7f8a9 -> c5d6e7f8a9b0, Immutable provider notification evidence without email addresses or content.
+.INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> f1fb32045cbc, initial_tables
+INFO  [alembic.runtime.migration] Running upgrade f1fb32045cbc -> e9819e7a4f9f, add resolved to dispute status enum
+INFO  [alembic.runtime.migration] Running upgrade e9819e7a4f9f -> 764af9beae2d, add phone and is_onboarded
+INFO  [alembic.runtime.migration] Running upgrade 764af9beae2d -> e592f87855d5, make freelancer_id nullable
+INFO  [alembic.runtime.migration] Running upgrade e592f87855d5 -> 4d7e8bb217ab, add_messages_and_ratings_tables
+INFO  [alembic.runtime.migration] Running upgrade 4d7e8bb217ab -> a1b2c3d4e5f6, add_wallet_tables
+INFO  [alembic.runtime.migration] Running upgrade a1b2c3d4e5f6 -> b2c3d4e5f6a7, add_applications_table
+INFO  [alembic.runtime.migration] Running upgrade b2c3d4e5f6a7 -> c3d4e5f6a7b8, Add durable administrative security events.
+INFO  [alembic.runtime.migration] Running upgrade c3d4e5f6a7b8 -> d4e5f6a7b8c9, Reconcile the missing column, enum value and existing application constraint.
+INFO  [alembic.runtime.migration] Running upgrade d4e5f6a7b8c9 -> e5f6a7b8c9d0, Explicit creator provenance, public listing copy and bilateral amendments.
+INFO  [alembic.runtime.migration] Running upgrade e5f6a7b8c9d0 -> f6a7b8c9d0e1, Add verified paise journal; retain and quarantine unverified historical totals.
+INFO  [alembic.runtime.migration] Running upgrade f6a7b8c9d0e1 -> a7b8c9d0e1f2, Ensure callers cannot choose sealing transaction IDs.
+INFO  [alembic.runtime.migration] Running upgrade a7b8c9d0e1f2 -> b8c9d0e1f2a3, Persist provider attempts and durable signed inbox.
+INFO  [alembic.runtime.migration] Running upgrade b8c9d0e1f2a3 -> c9d0e1f2a3b4, Immutable case evidence, decisions and versioned work history.
+INFO  [alembic.runtime.migration] Running upgrade c9d0e1f2a3b4 -> d0e1f2a3b4c5, Accepted policy, transactional outbox and leased work.
+INFO  [alembic.runtime.migration] Running upgrade d0e1f2a3b4c5 -> e1f2a3b4c5d6, Provider reservations, reconciliation and risk holds.
+INFO  [alembic.runtime.migration] Running upgrade e1f2a3b4c5d6 -> f2a3b4c5d6e7, Shared per-identity and IP quota buckets.
+INFO  [alembic.runtime.migration] Running upgrade f2a3b4c5d6e7 -> a3b4c5d6e7f8, Retained identity closure and versioned commercial terms.
+INFO  [alembic.runtime.migration] Running upgrade a3b4c5d6e7f8 -> b4c5d6e7f8a9, Persist incident control and worker health; no automatic money enablement.
+INFO  [alembic.runtime.migration] Running upgrade b4c5d6e7f8a9 -> c5d6e7f8a9b0, Immutable provider notification evidence without email addresses or content.
+{"load_commands": 40, "workers": 8, "seconds": 0.265, "drift_paise": 0}
+.
+=============================== warnings summary ===============================
+../../../../../tmp/paysure-m2/venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /tmp/paysure-m2/venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+18 passed, 1 warning in 2.24s

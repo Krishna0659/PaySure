@@ -1,9 +1,11 @@
+import { apiErrorMessage } from './api-error';
+import { API_ORIGIN } from '@/lib/config';
 /**
  * Centralized API helper with Clerk auth token injection.
  * Wraps fetch() with automatic authorization headers.
  */
 
-const API_BASE = import.meta.env.VITE_API_URL;
+const API_BASE = API_ORIGIN;
 
 export async function apiFetch(path, { getToken, method = 'GET', body = null, headers = {} } = {}) {
   const token = await getToken();
@@ -21,10 +23,10 @@ export async function apiFetch(path, { getToken, method = 'GET', body = null, he
   }
 
   const res = await fetch(`${API_BASE}/api/v1${path}`, config);
-  const json = await res.json();
+  const json = await res.json().catch(() => ({}));
 
   if (!res.ok) {
-    throw new Error(json.detail || json.message || `API error ${res.status}`);
+    throw new Error(apiErrorMessage(json, res.status));
   }
 
   return json.data;

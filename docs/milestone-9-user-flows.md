@@ -1,0 +1,11 @@
+# Milestone 9 implementation results
+
+Three focused commits: `f96c9e4` transaction UX, `02fc131` communication, and the account-lifecycle commit containing this document.
+
+Atomic project creation validates all milestone allocations and commits once. Failed form submissions retain user input. Checkout uses the persisted provider order and confirms capture through the backend. Project, balance, dashboard and payment summaries read the journal. Internal entitlement is distinguished from provider processing and unverified bank credit. Reviews are explicitly client-to-freelancer only.
+
+Chat authenticates in its first bounded frame, rejects URL credentials, revalidates sessions, validates HTTPS attachments, enforces shared database quotas and distributes committed messages using PostgreSQL LISTEN/NOTIFY. Account actions include working profile updates, MFA-protected export and closure requests, settlement blockers and audited retention-based pseudonymization. Financial identities are retained. Commercial terms record gross/net/fee values and an explicit unapproved tax-policy reference; no tax rates are invented.
+
+Validation: 311 backend tests passed in 18.44 seconds before the additional committed-response regression; the four account tests including that regression then passed. Browser checks used Chromium, the production React components, a migrated isolated PostgreSQL database, real RS256 verification with a test-owned key, and a test-owned Razorpay transport. They exercised rejected creation with input preservation, ₹100 project creation, capture, application acceptance, submission, approval and release; UI showed ₹100 earned and ₹0 remaining. Account export downloaded and admin volume showed ₹100.
+
+Browser checks discovered and prompted fixes for the CSS reset overriding sidebar spacing, completed status falling back to Draft, and expired ORM command responses serializing as empty objects. The release package records the final rerun. Real Clerk SSO, hosted provider checkout and bank settlement are UNVERIFIED. A closure request does not delete an identity or waive earned funds. Privacy retention, tax applicability and credit-note issuance rules require external approval before live launch.

@@ -1,4 +1,7 @@
 import pytest
+from tests.payment_helpers import signature
+
+pytestmark = pytest.mark.usefixtures("payment_provider")
 from datetime import datetime, timedelta
 
 
@@ -48,15 +51,15 @@ class TestCreatePaymentOrder:
         assert data["amount"] == 15000
         assert data["currency"] == "INR"
 
-    def test_create_order_mock_id_format(self, client, freelancer_headers, client_headers, client_user_id):
-        """In dev mode, mock order ID starts with 'order_mock_'."""
+    def test_create_order_uses_injected_provider(self, client, freelancer_headers, client_headers, client_user_id):
+        """The test-owned provider returns its order ID unchanged."""
         invoice_id = create_sent_invoice(client, freelancer_headers, client_user_id)
         response = client.post("/api/v1/payments/create-order",
             headers=client_headers,
             json={"invoice_id": invoice_id, "amount": 15000, "currency": "INR"}
         )
         order_id = response.json()["data"]["razorpay_order_id"]
-        assert order_id.startswith("order_mock_")
+        assert order_id.startswith("order_fixture_")
 
     def test_create_order_without_auth_fails(self, client, freelancer_headers, client_user_id):
         """Unauthenticated order creation returns 401."""
@@ -70,8 +73,8 @@ class TestCreatePaymentOrder:
 class TestVerifyPayment:
     """Tests for POST /api/v1/payments/verify"""
 
-    def test_verify_mock_payment_success(self, client, freelancer_headers, client_headers, client_user_id):
-        """Mock payment verification succeeds and funds escrow."""
+    def test_verify_signed_test_provider_capture(self, client, freelancer_headers, client_headers, client_user_id):
+        """Signed test provider capture succeeds and funds escrow."""
         invoice_id = create_sent_invoice(client, freelancer_headers, client_user_id)
         order_resp = client.post("/api/v1/payments/create-order",
             headers=client_headers,
@@ -83,8 +86,8 @@ class TestVerifyPayment:
             headers=client_headers,
             json={
                 "razorpay_order_id": order_data["razorpay_order_id"],
-                "razorpay_payment_id": "pay_mock_pytest123",
-                "razorpay_signature": "mock_signature",
+                "razorpay_payment_id": f"pay_{order_data['razorpay_order_id']}",
+        "razorpay_signature": signature(order_data["razorpay_order_id"]),
                 "payment_id": str(order_data["payment_id"])
             }
         )

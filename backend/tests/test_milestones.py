@@ -1,4 +1,8 @@
+from decimal import Decimal
 import pytest
+from tests.payment_helpers import signature
+
+pytestmark = pytest.mark.usefixtures("payment_provider")
 from datetime import datetime, timedelta
 
 
@@ -43,8 +47,8 @@ def create_funded_invoice(client, freelancer_headers, client_headers, client_use
     # 5. Verify payment — funds escrow
     client.post("/api/v1/payments/verify", headers=client_headers, json={
         "razorpay_order_id": order_data["razorpay_order_id"],
-        "razorpay_payment_id": "pay_mock_pytest",
-        "razorpay_signature": "mock_signature",
+        "razorpay_payment_id": f"pay_{order_data['razorpay_order_id']}",
+        "razorpay_signature": signature(order_data["razorpay_order_id"]),
         "payment_id": str(order_data["payment_id"])
     })
 
@@ -77,7 +81,7 @@ class TestCreateMilestone:
         assert response.status_code == 201
         data = response.json()["data"]
         assert data["status"] == "pending"
-        assert data["amount"] == 10000
+        assert Decimal(str(data["amount"])) == 10000
 
     def test_create_milestone_zero_amount_fails(self, client, freelancer_headers, client_user_id):
         """Milestone with zero amount returns 422."""
