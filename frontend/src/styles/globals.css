@@ -418,3 +418,27 @@ img, svg {
   .container { padding: 0 16px; }
   .btn-primary, .btn-secondary { padding: 11px 20px; font-size: 0.875rem; }
 }
+/* Shared interaction states */
+:where(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid #72f3be;
+  outline-offset: 4px;
+}
+button:focus-visible { outline: 2px solid #72f3be; }
+.glass-card {
+  background-image: linear-gradient(125deg, #8bffdf08, transparent 68%);
+  box-shadow: inset 0 1px #ffffff08, 0 12px 32px #0002;
+}
+.input:hover:not(:disabled) { border-color: #34d39980; }
+@media (hover: hover) {
+  .glass-card:is(a, button):hover {
+    border-color: #34d39999;
+    box-shadow: 0 12px 36px #34d39912;
+  }
+  .btn-secondary:hover:not(:disabled) { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .btn-primary, .btn-secondary, .glass-card, .input { transition: none; }
+  .btn-primary:hover, .btn-secondary:hover:not(:disabled) { transform: none; }
+  .badge-dot, .glass-card-violet::before { animation: none; }
+}
