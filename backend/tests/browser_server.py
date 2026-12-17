@@ -12,7 +12,7 @@ def run():
         os.environ['DATABASE_URL']=url.render_as_string(hide_password=False)
         os.environ['APP_ENV']='test';os.environ['DEBUG']='false';os.environ['SECRET_KEY']='browser-only-secret'
         from app.core.config import settings
-        settings.DATABASE_URL=str(url);settings.DEBUG=False
+        settings.DATABASE_URL=os.environ['DATABASE_URL'];settings.DEBUG=False
         settings.HTTP_IP_LIMIT=10000;settings.HTTP_IDENTITY_LIMIT=10000 # Quotas have separate controlled tests; browser identity fetches add requests.
         settings.CLERK_ISSUER='https://trusted.browser.example';settings.CLERK_JWKS_URL=settings.CLERK_ISSUER+'/.well-known/jwks.json';settings.CLERK_AUTHORIZED_PARTIES='http://127.0.0.1:58111'
         settings.ALLOWED_ORIGINS='http://127.0.0.1:58111';settings.RAZORPAY_KEY_ID='rzp_test_browser';settings.RAZORPAY_KEY_SECRET='browser-test-secret';settings.LIVE_MONEY_ENABLED=True;settings.PAYMENT_OPERATING_MODEL_APPROVED=True;settings.PAYMENT_OPERATING_MODEL_APPROVAL_REF='TEST ONLY'

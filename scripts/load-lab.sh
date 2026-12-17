@@ -15,7 +15,7 @@ run_case() (
   }
   trap cleanup EXIT
   for _ in $(seq 1 90); do
-    if curl -fsS http://127.0.0.1:58110/test-invariants >/dev/null 2>&1; then break; fi
+    if curl -fsS http://127.0.0.1:58110/health >/dev/null 2>&1; then break; fi
     if ! kill -0 "$server" 2>/dev/null; then
       grep -E '^[[:alnum:]_.]+(Error|Exception):' "output/load/$label.log" | cut -d: -f1 || true
       exit 1
