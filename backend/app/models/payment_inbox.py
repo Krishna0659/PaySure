@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import String, Text, DateTime, Integer, LargeBinary, UniqueConstraint, text
+from sqlalchemy import Index, String, Text, DateTime, Integer, LargeBinary, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base
@@ -19,4 +19,6 @@ class PaymentInbox(Base):
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text('now()'))
-    __table_args__ = (UniqueConstraint('scope','event_id',name='uq_payment_inbox_event'),)
+    __table_args__ = (UniqueConstraint('scope','event_id',name='uq_payment_inbox_event'),
+                      Index("ix_inbox_active_claim", "scope", "created_at", "id",
+                            postgresql_where=text("status IN ('pending','processing')")))

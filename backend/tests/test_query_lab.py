@@ -1,4 +1,4 @@
-"""Real migrated schema. All candidate DDL is rolled back in a disposable DB."""
+"""Real migrated schema. Compare the last revision and head on identical disposable rows."""
 import json
 from statistics import median
 from sqlalchemy import text
@@ -7,7 +7,7 @@ from tests.db_support import temporary_database, migrate
 
 def test_inbox_plan_comparison():
     with temporary_database() as (url, engine):
-        migrate(url)
+        migrate(url, "c5d6e7f8a9b0")
         query = """SELECT * FROM payment_inbox WHERE scope='fixture'
                    AND available_at<=now()
                    AND (status='pending' OR (status='processing' AND lease_until<now()))
@@ -21,6 +21,7 @@ def test_inbox_plan_comparison():
                      now()-interval '1 hour',now()-interval '1 day'+n*interval '1 second'
               FROM generate_series(1,51000) n"""))
             db.execute(text("ANALYZE payment_inbox"))
+            db.commit()
             def sample():
                 plans = [db.scalar(text("EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) "+query))[0]
                          for _ in range(8)][1:]
@@ -28,10 +29,10 @@ def test_inbox_plan_comparison():
                 assert db.execute(text(query)).first().event_id == "50001"
                 return dict(median_ms=median(p["Execution Time"] for p in plans),
                             median_hit_blocks=median(p["Plan"]["Shared Hit Blocks"] for p in plans),
-                            candidate_used="lab_pending" in json.dumps(plans))
+                            candidate_used="ix_inbox_active_claim" in json.dumps(plans))
             before = sample()
-            db.execute(text("""CREATE INDEX lab_pending ON payment_inbox(scope,created_at,id)
-                               WHERE status IN ('pending','processing')"""))
+            db.rollback()
+            migrate(url)
             db.execute(text("ANALYZE payment_inbox"))
             after = sample()
             print("INBOX_PLAN",json.dumps(dict(before=before, after=after)))

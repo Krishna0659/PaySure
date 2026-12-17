@@ -54,7 +54,7 @@ def create_app() -> FastAPI:
         try:
             with SessionLocal() as db:
                 revision=db.execute(text('SELECT version_num FROM alembic_version')).scalar_one()
-                if revision != 'c5d6e7f8a9b0':raise ValueError('Migrations required')
+                if revision != 'd6e7f8a9b0c1':raise ValueError('Migrations required')
                 if settings.APP_ENV == 'production':
                     unsafe=db.execute(text("SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR has_schema_privilege(current_user,'public','CREATE') OR EXISTS(SELECT 1 FROM pg_tables WHERE schemaname='public' AND pg_has_role(current_user,tableowner,'MEMBER')) FROM pg_roles WHERE rolname=current_user")).scalar_one()
                     if unsafe:raise ValueError('Owner database credential prohibited')

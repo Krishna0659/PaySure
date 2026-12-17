@@ -141,3 +141,69 @@ def test_reviewed_refund_racing_release(payment_provider):
             assert balance(db, f"entitlement:{freelancer.user_id}") == 0
             assert project_balance(db, invoice) == 0
             assert metrics(db)["unbalanced_operations"] == 0
+
+
+def test_dispatch_process_dies_after_provider_acceptance(payment_provider, monkeypatch, tmp_path):
+    import json
+    import os
+    import subprocess
+    import sys
+    import time
+    from unittest.mock import Mock
+    from app.core.config import settings
+    from app.models import SettlementIntent
+    from app.services import provider_settlement as provider, settlement_service as settlement
+    from app.services.accounting import balance
+    monkeypatch.setattr(settings, "ROUTE_SETTLEMENT_APPROVED", True)
+    monkeypatch.setattr(settings, "ROUTE_APPROVAL_REF", "TEST FIXTURE ONLY")
+    with temporary_database() as (url, engine):
+        migrate(url)
+        with Session(engine) as db:
+            invoice, milestone, client, freelancer = seed(db)
+            proposal = settlement.request_exit(db, invoice, {str(milestone):0}, actor=client)
+            settlement.accept_exit(db, proposal.id, actor=freelancer)
+            client = Actor(client.user_id, {"sub":"race_client","v":2,"iat":int(time.time()),"fva":[0,0]})
+            key = provider.reserve(db, invoice, "refund", 4000, "restart", actor=client).id
+        receipt = tmp_path / "accepted.json"
+        # Process death between simulated remote acceptance and local accounting.
+        code = """
+import json, os, sys
+from pathlib import Path
+from types import SimpleNamespace
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
+from sqlalchemy import create_engine
+url=make_url(os.environ["DATABASE_URL"])
+assert url.host in ("127.0.0.1","localhost","postgres") and url.database.startswith("paysure_test_migration_")
+sys.modules["razorpay"]=SimpleNamespace()
+from app.core.config import settings
+from app.services import provider_settlement as p
+def accept(request):
+    with Path(sys.argv[1]).open("x") as receipt:
+        json.dump(dict(id="rfnd_test_accepted",amount=request["amount"],currency="INR",
+                       payment_id=request["payment"],status="processed",
+                       notes={"paysure_intent":request["id"]}),receipt)
+    os._exit(37)
+p.adapter=lambda:SimpleNamespace(create=accept)
+settings.RAZORPAY_KEY_ID="rzp_test_fixture"
+settings.RAZORPAY_KEY_SECRET="test-only-payment-secret"
+settings.LIVE_MONEY_ENABLED=settings.PAYMENT_OPERATING_MODEL_APPROVED=settings.ROUTE_SETTLEMENT_APPROVED=True
+settings.PAYMENT_OPERATING_MODEL_APPROVAL_REF=settings.ROUTE_APPROVAL_REF="TEST FIXTURE ONLY"
+with Session(create_engine(url)) as db:
+    p.dispatch_once(db)
+"""
+        env = dict(os.environ, DATABASE_URL=url.render_as_string(hide_password=False),APP_ENV="test")
+        assert subprocess.run([sys.executable,"-c",code,str(receipt)],env=env,timeout=60).returncode == 37
+        adapter = Mock()
+        adapter.reconcile.return_value = json.loads(receipt.read_text())
+        monkeypatch.setattr(provider, "adapter", lambda: adapter)
+        with Session(engine) as db:
+            assert db.get(SettlementIntent,key).status == "sending"
+            assert not provider.dispatch_once(db)
+            provider.reconcile_intent(db,key)
+            provider.reconcile_intent(db,key)
+            adapter.create.assert_not_called()
+            assert db.get(SettlementIntent,key).status == "succeeded"
+            assert balance(db,f"reservation:{key}") == 0
+            assert balance(db,f"refund:{invoice}") == 6000
+            assert metrics(db)["unbalanced_operations"] == 0

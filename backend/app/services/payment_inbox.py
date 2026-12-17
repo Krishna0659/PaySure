@@ -31,7 +31,7 @@ def accept_event(db, raw, signature, event_id):
 @atomic_command
 def claim_event(db):
     now=datetime.now(timezone.utc)
-    item=db.query(PaymentInbox).filter(PaymentInbox.scope==settings.RAZORPAY_KEY_ID, PaymentInbox.available_at<=now,or_(PaymentInbox.status=='pending',and_(PaymentInbox.status=='processing',PaymentInbox.lease_until<now))).order_by(PaymentInbox.created_at).with_for_update(skip_locked=True).first()
+    item=db.query(PaymentInbox).filter(PaymentInbox.scope==settings.RAZORPAY_KEY_ID, PaymentInbox.available_at<=now,or_(PaymentInbox.status=='pending',and_(PaymentInbox.status=='processing',PaymentInbox.lease_until<now))).order_by(PaymentInbox.created_at, PaymentInbox.id).with_for_update(skip_locked=True).first()
     if not item:
         return None
     item.status='processing'
