@@ -1,25 +1,32 @@
 # PaySure sandbox engineering report
 
-Source comparison on 17 December 2026 found only a README deletion between local f3732b1 and GitHub main 942a9d7. No changes to the live service, provider credentials, schemas or money defaults. This prototype has no custodian approval.
+[Run 50021024526](https://github.com/Krishna0659/PaySure/actions/runs/50021024526) passed all eight jobs at f3a9b24. The locked regression count was **356 passed** versus **333** on the original source. Both dependency audits, the browser journey, frontend checks and isolated HTTP lab passed. The subsequent browser test edit explicitly waits for both sides of the assignment handoff. No changes were made to main.
 
-## Evidence and limits
+The earlier [benchmark revision 6af3545](https://github.com/Krishna0659/PaySure/actions/runs/50020689790) passed 356 backend tests in three disjoint suites (348 application/security, six migration, two financial regressions). The same workflow reproduced 333 passes from main 942a9d7. Both dependency scans, the frontend build and the HTTP lab passed. Its browser test timed out fetching the assignment button. The journey now waits for submission and assignment acknowledgments before changing users. Check the [branch workflow](https://github.com/Krishna0659/PaySure/actions?query=branch%3Asandbox%2Ftransactional-reliability) for the current commit.
 
-The historical milestone 5, 7 and 10 reports record 275, 287 and 333 passes respectively. The last text artifact records one warning. Those are separate snapshots. [Main CI run](https://github.com/Krishna0659/PaySure/actions/runs/49171295852) failed at Python setup for all backend jobs. The dependency job reported Python 3.13.11 unavailable on Ubuntu 26.04 and a failed JS gate. The runner is now pinned to Ubuntu 24.04 pending validation. No clean current application baseline. Local Python 3.11 lacks pytest, the 3.13 launcher target is absent and offline packages are incomplete.
+This work uses synthetic data and isolated adapters. No real credentials, payments, provider approvals, production deployment or custody authorization. Operations stay disabled by default. An independent security review and all [release blockers](release-checklist.md) remain required.
 
-| Area | Changes | Verification |
+## Changes and evidence
+
+| Scope | Implementation | Evidence |
 |---|---|---|
-| commands/worker.py | bounded lanes, queue selection, DB election, interruptible idle | [Process smoke](evidence/worker-smoke.txt) and [SQL election](evidence/scheduler-lab.txt) separately |
-| services/provider_settlement.py | scope checks, status/amount checks, bounded discovery, paged reconciliation | integration tests pending |
-| core/http_controls.py, core/policy.py, services/operations.py | server request ID, timings, failed-command log events, pool and queue gauges, one alarm snapshot per resume request | static checks only |
-| infra/deploy | alerts and worker grace period | delivery and restart pending |
-| tests/test_worker_scaling.py, test_allocation_races.py | scope, restart, throttling, reversal, competing allocation commands | unexecuted |
-| tests/browser_server.py and scripts/invoices.k6.js | test-only aggregate snapshot, separate creation and rejection runs | k6 unavailable |
-| scripts/queue_lab.py, scheduler_lab.py, worker_smoke.py | disposable SQL laboratory and process verification | [Measurements](PERFORMANCE_REPORT.md) |
+| Worker lanes | Bounded role selection, stop between items, DB lock and time gate | One, two and four real Linux processes and separate scheduler races |
+| Settlement | Recheck scope before sending and applying results. Validate reversal totals. Seek through 128 IDs per reconciliation page | Lost-response, crash after simulated acceptance, delayed failure, throttling, scope rotation and reversal tests |
+| Accounting | Preserve invoice lock, immutable integer-paise postings, role restrictions and dispute freezes | Competing approvals, repeated releases, dispute versus automatic release and reviewed refund versus release |
+| PostgreSQL | Migration d6e7f8a9b0c1 and matching readiness revision, partial active inbox index, stable ID tie-breaker | [Measured plans, HTTP and worker performance](PERFORMANCE_REPORT.md) |
+| Operations | Request IDs, HTTP timing, rejected command logs, pool and queue gauges, alert thresholds | [Response procedures](WORKER_SCALING.md) |
+| Recovery | Authenticated restore via stdin, dedicated timer and credential files, protected archive directory | [Recovery drill](RECOVERY_DRILL.md) |
+| Staging | Fresh service database, TLS proxy certificate checks, protected route and fail-closed provider callback | [Aggregate results](evidence/transaction-lab.txt) |
+| Dependency controls | Independent npm and Python gates, updated locks and hashed exports | Both gates passed after remediation. Keep both enabled |
 
-The combined PostgreSQL repeat finished with 349.24, 496.37 and 506.43 synthetic claims per second at one, two and four clients. All six samples across both trials passed the simplified posting checks. SQL election returned one winner per group and blocked immediate repetition. The fake-handler process smoke verified timeout isolation and graceful stop. Python compilation, JavaScript syntax and Git whitespace checks passed. No external provider, independent audit, full migration, actual API load or system-wide recovery result is claimed.
+## Reproduction and failure history
 
-## Release checks
+Run CI on a test branch with no account or provider credentials. The baseline checkout is pinned to 942a9d7 on the sandbox branch. For local backend testing use Python 3.13.11 and a disposable PostgreSQL 18 database named paysure_test on loopback. Set TEST_DATABASE_URL and DATABASE_URL to that database, PG_BIN to the matching client directory and SECRET_KEY to a test-only value. In backend run `uv sync --frozen --all-extras --group dev` and `uv run --frozen --all-extras --group dev pytest -q -ra`. Never point fixtures at application data.
 
-Use a clean disposable PostgreSQL 18 test instance with a local paysure_test database and no provider secrets. From backend run `uv sync --frozen --all-extras --group dev` then `uv run --frozen --all-extras --group dev pytest -q -ra`. Compare both revisions with the same dependencies. Preserve failures and counts. Repeat the dependency gates in .github/workflows/ci.yml, including npm audit at low severity. Do not bypass either gate.
+- Historical main CI failed Python setup and npm engine selection. Ubuntu 24.04 and separate dependency jobs restored execution.
+- The first local run passed 346 and failed two tests. Handling connection-bound sessions and Windows PostgreSQL paths fixed the failures. All 348 then passed locally on PostgreSQL 16.11 with alternate cached dependencies. The locked Linux run is authoritative. FastAPI emits one Starlette test-client deprecation warning per suite.
+- Initial advisory scans found 47 Python advisories across six packages and nine affected JavaScript packages. Updated the Python build backend range and both dependency locks. No advisory exclusions were added.
+- The browser fixture originally assigned a redacted SQLAlchemy URL to the connection pool. It now uses the actual temporary URL only in memory. The test runner keeps identities and deterministic provider responses outside the deployed package.
+- The synthetic SQL harness previously timed out during Windows initialization. A later clean run completed. The numbers in the SQL microbenchmark are distinct from the real application results.
 
-Read [financial rules](FINANCIAL_INVARIANTS.md), [locks](CONCURRENCY_MODEL.md), [workers](WORKER_SCALING.md), [recovery](RECOVERY_DRILL.md) and [tradeoffs](ENGINEERING_TRADEOFFS.md). The [release checklist](release-checklist.md) remains controlling for any deployment. No live traffic or funds authorized.
+Read [transaction boundaries](CONCURRENCY_MODEL.md), [financial contracts](FINANCIAL_INVARIANTS.md) and [engineering tradeoffs](ENGINEERING_TRADEOFFS.md) before increasing worker counts.

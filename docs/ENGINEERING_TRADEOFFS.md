@@ -11,4 +11,4 @@ Source inspection found pinned RS256 verification and configured issuer checks, 
 
 HTTP completion records use generated request IDs, route templates, status and microseconds. Count financial_command_failed events by fixed command and category. No body, user, raw URL or payment reference is required. The application logger adds a text prefix. Configure parsing accordingly and review all other sinks for sensitive fields. Request IDs do not yet propagate across durable queues.
 
-No independent assessment, current clean dependency report, partner test confirmation or legal approval. Preserve all restrictions in release-checklist.md including legacy quarantine, accounting/tax, privacy, dispute staffing and payment-model approval.
+The Python and JavaScript advisory scans passed on f3a9b24. No independent assessment, partner test confirmation or legal approval. Preserve all restrictions in release-checklist.md including legacy quarantine, accounting/tax, privacy, dispute staffing and payment-model approval.

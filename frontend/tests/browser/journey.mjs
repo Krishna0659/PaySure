@@ -42,8 +42,12 @@ try {
  await check('Freelancer proposal and atomic client assignment',async()=>{
   await freelancer.getByRole('textbox').fill('Browser proposal with acceptance');
   await freelancer.getByRole('button',{name:'Apply',exact:true}).click();
+  await freelancer.getByText('Application submitted. Private project details become available after assignment.', {exact:true}).waitFor();
   await client.getByRole('button',{name:'Applications',exact:true}).click();
+  const assignment=client.waitForResponse(r=>r.request().method()==='POST' &&
+    /\/applications\/[^/]+\/approve$/.test(new URL(r.url()).pathname));
   await client.getByRole('button',{name:'Approve',exact:true}).click();
+  assert.equal((await assignment).ok(),true);
   await freelancer.goto(invoiceUrl);
   await freelancer.getByRole('heading',{name:title,exact:true}).waitFor();
   await freelancer.getByRole('button',{name:'Submit Work'}).click();

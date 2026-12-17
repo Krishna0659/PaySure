@@ -1,0 +1,53 @@
+GitHub Actions run 50021024526
+https://github.com/Krishna0659/PaySure/actions/runs/50021024526
+Selected aggregate results. Identifiers, logs and payloads omitted.
+
+Job 154194269992
+333 passed, 1 warning in 33.24s
+6 passed, 350 deselected, 1 warning in 2.70s
+
+Job 154194270212
+2 passed, 354 deselected, 1 warning in 0.58s
+
+Job 154194270363
+{"backup": {"bytes": 89682, "created_at": "2026-12-17T09:30:45.057413+00:00", "plaintext_sha256": "b6dc8d6be26febeda7a717872dfcd8b60476e9d7020e9e393323f1bd3ea82145", "seconds": 0.079}, "drift_paise": 0, "fixture_data_loss_rows": 0, "immutability_verified": true, "job_entrypoint": true, "last_fixture_commit_age_at_drill_seconds": 0.288, "post_snapshot_marker_excluded": true, "restore": {"restored_at": "2026-12-17T09:30:45.236187+00:00", "seconds": 0.105}, "restore_and_compare_seconds": 0.165, "rows_preserved": 10, "rpo_target_seconds": 86400, "rto_target_seconds": 900, "scope": "isolated local PostgreSQL fixture; production schedule and offsite restore UNVERIFIED", "tables_preserved": 34, "tamper_rejected": true, "worker_lease_reclaimed": true}
+INBOX_PLAN {"before": {"median_ms": 8.59, "median_hit_blocks": 1458, "candidate_used": false}, "after": {"median_ms": 0.02, "median_hit_blocks": 4, "candidate_used": true}}
+WORKER_RESULT {"processes": 1, "jobs": 200, "drain_seconds": 1.75, "deadlocks": 0, "claim_p95_ms": 1675.166, "max_sampled_lock_ms": 0.0}
+WORKER_RESULT {"processes": 2, "jobs": 200, "drain_seconds": 1.701, "deadlocks": 0, "claim_p95_ms": 1642.809, "max_sampled_lock_ms": 0.0}
+WORKER_RESULT {"processes": 4, "jobs": 200, "drain_seconds": 1.808, "deadlocks": 0, "claim_p95_ms": 1731.945, "max_sampled_lock_ms": 0.0}
+348 passed, 8 deselected, 1 warning in 42.68s
+{"tables_preserved":34,"rows_preserved":10,"drift_paise":0,"worker_lease_reclaimed":true,"tamper_rejected":true,"seconds":0.105}
+
+Job 154194270068
+TLS chain, CSP, HSTS, authorization and fail-closed webhook proxy verified
+completed_invoices : 200    68.890728/s
+unexpected : 0.00%  0 out of 200
+http_req_duration : med=54.27ms p(95)=72.79ms p(99)=126.99ms
+http_req_failed : 0.00%  0 out of 203
+iterations : 200    68.890728/s
+API peak lifetime CPU percent 84.2 peak RSS KiB 120036
+completed_invoices : 0      0/s
+unexpected : 0.00%  0 out of 200
+http_req_duration : med=20.62ms p(95)=34.04ms p(99)=39.17ms
+http_req_failed : 0.00%  0 out of 203
+iterations : 200    172.496523/s
+API peak lifetime CPU percent 72.8 peak RSS KiB 119140
+completed_allocations : 40     21.173718/s
+financial_command_ms : med=74.8ms   p(95)=145.54ms p(99)=158.47ms
+unexpected : 0.00%  0 out of 120
+http_req_duration : med=50.63ms  p(95)=101.09ms p(99)=147.43ms
+http_req_failed : 0.00%  0 out of 126
+iterations : 40     21.173718/s
+API peak lifetime CPU percent 78.2 peak RSS KiB 121464
+completed_allocations : 40     20.335192/s
+unexpected : 0.00%  0 out of 120
+http_req_duration : med=58.86ms  p(95)=96.02ms  p(99)=138.37ms
+http_req_failed : 0.00%  0 out of 206
+iterations : 40     20.335192/s
+API peak lifetime CPU percent 79.4 peak RSS KiB 122248
+
+Job 154194270213
+found 0 vulnerabilities
+
+Job 154194270225
+No known vulnerabilities found
