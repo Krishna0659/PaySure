@@ -226,3 +226,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: isolated-load, path: output/load/*.json}
+
+  lock-review:
+    if: github.ref == 'refs/heads/sandbox/transactional-reliability'
+    runs-on: ubuntu-24.04
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version-file: backend/.python-version}
+      - uses: actions/setup-node@v5
+        with: {node-version-file: frontend/.node-version}
+      - run: python -m pip install uv==0.12.23
+      - run: npm install --global npm@12.2.0
+      - name: Review updated Python lock entries
+        run: |
+          uv lock --project backend -P black -P certifi -P dnspython -P filelock -P opentelemetry-api -P setuptools
+          bash scripts/export-requirements.sh
+          git diff --no-color -- backend/uv.lock backend/requirements*.txt | sed 's/^/LOCK|/'
+      - name: Review updated npm lock entries
+        if: '!cancelled()'
+        working-directory: frontend
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --audit-level=low || npm audit --audit-level=low
+          git diff --no-color -- package-lock.json | sed 's/^/LOCK|/'
