@@ -249,6 +249,6 @@ jobs:
         working-directory: frontend
         run: |
           npm audit fix --package-lock-only --ignore-scripts --allow-remote=all || test -s package-lock.json
-          node -e "for(const [key,p] of Object.entries(require('./package-lock.json').packages)) if(key && (!p.integrity || new URL(p.resolved).origin!=='https://registry.npmjs.org')) throw Error(key)"
           git diff --no-color -- package-lock.json | sed 's/^/LOCK|/'
+          node -e "for(const [key,p] of Object.entries(require('./package-lock.json').packages)) if(key && !p.inBundle && (!p.integrity || new URL(p.resolved).origin!=='https://registry.npmjs.org')) throw Error(key)"
           npm audit --audit-level=low

@@ -113,3 +113,24 @@ def test_provider_throttling_keeps_unknown(db, funded, route, monkeypatch):
     provider.dispatch(db, key)
     create.assert_called_once()
     assert db.get(SettlementIntent, key).status == "unknown"
+
+
+def test_late_failure_cannot_reverse_verified_capture(db, setup_payment):
+    import hashlib
+    import hmac
+    import json
+    from tests.test_milestone5_payments import make_order, verification
+    from app.services import payment_inbox, payment_service
+    from app.services.accounting import project_balance
+    from app.models import Payment, PaymentInbox
+    order = make_order(db, setup_payment)
+    payment_service.verify_payment(db, verification(order), actor=setup_payment[1])
+    entity = {"id":"pay_"+order["razorpay_order_id"],"order_id":order["razorpay_order_id"],
+              "amount":10000,"currency":"INR","status":"failed","captured":False}
+    raw = json.dumps({"event":"payment.failed","payload":{"payment":{"entity":entity}}}).encode()
+    signature = hmac.new(settings.RAZORPAY_WEBHOOK_SECRET.encode(), raw, hashlib.sha256).hexdigest()
+    payment_inbox.accept_event(db, raw, signature, "late-failure")
+    assert payment_inbox.run_once(db)
+    assert db.query(PaymentInbox).one().status == "done"
+    assert db.query(Payment).one().status == "captured"
+    assert project_balance(db, setup_payment[0]) == 10000

@@ -94,3 +94,50 @@ def test_allocation_race(scenario, payment_provider):
             for key in ("unbalanced_operations", "negative_protected_accounts",
                         "escrow_state_drift", "reconciliation_open"):
                 assert alarms[key] == 0
+
+
+def test_reviewed_refund_racing_release(payment_provider):
+    import time
+    from app.models import SettlementDecision
+    from app.schemas.dispute import DisputeResolve
+    from app.services.accounting import balance
+    from tests.test_milestone6_settlements import mature
+    with temporary_database() as (url, engine):
+        migrate(url)
+        with Session(engine) as db:
+            invoice, milestone, client, freelancer = seed(db)
+            admin = User(clerk_id="race_admin", email="admin@example.invalid",
+                         full_name="Reviewer", role=UserRole.admin, is_active=True,
+                         is_onboarded=True, is_verified=True)
+            db.add(admin)
+            db.commit()
+            reviewer = Actor(admin.id, {"sub":admin.clerk_id,"v":2,
+                                        "iat":int(time.time()),"fva":[0,0]})
+            work.submit_milestone(db, milestone, actor=freelancer)
+            work.approve_milestone(db, milestone, actor=client)
+            case = disputes.raise_dispute(db, DisputeCreate(
+                milestone_id=milestone, reason="Review allocation"), actor=client)
+            case_id = case.id
+            disputes.case_evidence(db, case_id, "Client evidence", actor=client)
+            disputes.case_evidence(db, case_id, "Freelancer evidence", actor=freelancer)
+            disputes.review_dispute(db, case_id, actor=reviewer)
+            mature(db, case)
+        barrier = Barrier(2)
+        def compete(refund):
+            with Session(engine) as db:
+                barrier.wait(timeout=10)
+                if refund:
+                    disputes.resolve_dispute(db, case_id, DisputeResolve(
+                        status="resolved_refund",admin_notes="Refund disputed work"), actor=reviewer)
+                else:
+                    with pytest.raises(HTTPException) as error:
+                        release_milestone_payment(db, milestone, actor=client)
+                    assert error.value.status_code in (400,409)
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(compete, [True, False]))
+        with Session(engine) as db:
+            assert db.query(SettlementDecision).count() == 1
+            assert balance(db, f"refund:{invoice}") == 10000
+            assert balance(db, f"entitlement:{freelancer.user_id}") == 0
+            assert project_balance(db, invoice) == 0
+            assert metrics(db)["unbalanced_operations"] == 0
