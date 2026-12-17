@@ -122,9 +122,31 @@ def test_encrypted_restore_integrity_and_safe_resume(tmp_path, monkeypatch):
                 ],
             )
             db.commit()
+        import subprocess
+        import sys
+        marker = time.monotonic()
         expected = snapshot(engine)
         archive = tmp_path / "backup.pse"
-        backed = backup.backup(url.render_as_string(hide_password=False), archive)
+        scheduled = sys.platform == "linux" and url.host in ("localhost", "127.0.0.1")
+        if scheduled:
+            root = Path(__file__).parents[2]
+            credential = tmp_path / "database_url"
+            credential.write_text(url.render_as_string(hide_password=False))
+            credential.chmod(0o600)
+            key.rename(tmp_path / "backup_key")
+            monkeypatch.setenv("BACKUP_KEY_FILE", str(tmp_path / "backup_key"))
+            tmp_path.chmod(0o700)
+            env = dict(os.environ, CREDENTIALS_DIRECTORY=str(tmp_path), STATE_DIRECTORY=str(tmp_path))
+            backed = json.loads(subprocess.check_output(
+                [sys.executable, str(root / "scripts/scheduled_backup.py")],
+                env=env, text=True, timeout=90))
+            archive, = tmp_path.glob("*.pse")
+        else:
+            backed = backup.backup(url.render_as_string(hide_password=False), archive)
+        # A commit deliberately outside the snapshot must not appear on restore.
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO worker_heartbeats(key,status,seen_at) VALUES ('after-snapshot','stopped',now())"))
+        recovery_start = time.monotonic()
         assert b"Restore fixture" not in archive.read_bytes()
         name = "paysure_restore_" + uuid.uuid4().hex
         admin = create_engine(
@@ -139,6 +161,9 @@ def test_encrypted_restore_integrity_and_safe_resume(tmp_path, monkeypatch):
                 restored_url.render_as_string(hide_password=False), archive
             )
             assert snapshot(restored_engine) == expected
+            with restored_engine.connect() as restored:
+                assert restored.scalar(text("select count(*) from worker_heartbeats where key='after-snapshot'")) == 0
+            verified_seconds = time.monotonic() - recovery_start
             with Session(restored_engine) as db:
                 from app.services.operations import metrics
                 from app.services.durable_work import claim
@@ -167,6 +192,10 @@ def test_encrypted_restore_integrity_and_safe_resume(tmp_path, monkeypatch):
                 )
             evidence = {
                 "backup": backed,
+                "job_entrypoint": scheduled,
+                "restore_and_compare_seconds": round(verified_seconds, 3),
+                "last_fixture_commit_age_at_drill_seconds": round(recovery_start - marker, 3),
+                "post_snapshot_marker_excluded": True,
                 "restore": result,
                 "tables_preserved": len(expected),
                 "rows_preserved": sum(map(len, expected.values())),

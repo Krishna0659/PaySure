@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily encrypted PaySure sandbox backup
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=paysure-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,20 @@
+[Unit]
+Description=PaySure encrypted sandbox snapshot
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=paysure-backup
+UMask=0077
+WorkingDirectory=/opt/paysure
+LoadCredential=database_url:/etc/paysure/sandbox-backup-url
+LoadCredential=backup_key:/etc/paysure/sandbox-backup-key
+Environment=PG_BIN=/usr/lib/postgresql/18/bin
+StateDirectory=paysure-backup
+StateDirectoryMode=0700
+ExecStart=/opt/paysure/backend/.venv/bin/python /opt/paysure/scripts/scheduled_backup.py
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=30min

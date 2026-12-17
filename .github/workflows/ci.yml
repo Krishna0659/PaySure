@@ -221,6 +221,13 @@ jobs:
       - run: uv sync --project backend --frozen --all-extras --group dev
       - uses: grafana/setup-k6-action@v1
         with: {k6-version: '1.0.0'}
+      - name: Verify backup timer calendar and unit syntax
+        run: |
+          systemd-analyze calendar --iterations=3 "$(sed -n 's/^OnCalendar=//p' infra/deploy/paysure-backup.timer)"
+          mkdir -p "$RUNNER_TEMP/paysure-units"
+          cp infra/deploy/paysure-backup.timer "$RUNNER_TEMP/paysure-units/"
+          sed "s|/opt/paysure|$GITHUB_WORKSPACE|g" infra/deploy/paysure-backup.service > "$RUNNER_TEMP/paysure-units/paysure-backup.service"
+          systemd-analyze verify "$RUNNER_TEMP/paysure-units/paysure-backup.timer" "$RUNNER_TEMP/paysure-units/paysure-backup.service"
       - name: Verify isolated reverse proxy and TLS
         env:
           DATABASE_URL: postgresql://paysure:paysure@127.0.0.1:5432/paysure_test
