@@ -11,7 +11,10 @@ const browser=await chromium.launch({headless:true,...(process.env.BROWSER_CHANN
 const results=[];
 const title=`Browser release contract ${Date.now()}`;
 const contexts=[];
-async function pageFor(role,path){const context=await browser.newContext({viewport:{width:1440,height:1000}});contexts.push(context);const page=await context.newPage();page.on('dialog',async d=>{if(d.type()==='confirm')await d.accept();else await d.dismiss();});await page.goto(`${origin}${path}?test_role=${role}`);return page;}
+async function pageFor(role,path){const context=await browser.newContext({viewport:{width:1440,height:1000}});contexts.push(context);const page=await context.newPage();page.on('pageerror',error=>console.log('browser exception',error.name,error.message.slice(0,120)));
+page.on('response',res=>{if(res.status()>=400)console.log('browser response',res.status(),new URL(res.url()).pathname);});
+page.on('requestfailed',req=>console.log('browser request failed',new URL(req.url()).pathname));
+page.on('dialog',async d=>{if(d.type()==='confirm')await d.accept();else await d.dismiss();});await page.goto(`${origin}${path}?test_role=${role}`);return page;}
 async function check(name,fn){await fn();results.push({name,status:'PASS'});console.log(`PASS ${name}`);}
 try {
  const client=await pageFor('client','/invoices/new');

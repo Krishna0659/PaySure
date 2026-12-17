@@ -76,7 +76,11 @@ jobs:
         env:
           RECOVERY_EVIDENCE_FILE: recovery.json
         working-directory: backend
-        run: uv run --frozen --all-extras --group dev pytest -q -ra -m '${{ matrix.selection }}' --junitxml=results.xml
+        run: uv run --frozen --all-extras --group dev pytest -q -ra --capture=tee-sys -m '${{ matrix.selection }}' --junitxml=results.xml
+      - name: Report verified recovery and worker samples
+        if: always()
+        run: |
+          if test -f backend/recovery.json; then jq -c '{tables_preserved,rows_preserved,drift_paise,worker_lease_reclaimed,tamper_rejected,seconds:.restore.seconds}' backend/recovery.json; fi
       - name: Build wheel and source distribution using locked build dependencies
         if: matrix.suite == 'migration-infrastructure'
         working-directory: backend
@@ -126,6 +130,10 @@ jobs:
       - name: Python advisory gate (runtime, providers and development)
         working-directory: backend
         run: uv run --frozen --all-extras --group dev pip-audit --local --format json --output python-audit.json
+      - name: Summarize Python findings
+        if: always()
+        run: |
+          jq -c '.dependencies[] | select(.vulns | length > 0) | [.name,.version,([.vulns[].fix_versions[]]|unique)]' backend/python-audit.json
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: python-advisories, path: backend/python-audit.json}
@@ -142,6 +150,10 @@ jobs:
         run: |
           npm ci
           npm audit --audit-level=low --json > npm-audit.json
+      - name: Summarize JavaScript findings
+        if: always()
+        run: |
+          jq -c '.vulnerabilities[] | [.name,.severity,.range,.fixAvailable]' frontend/npm-audit.json
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: javascript-advisories, path: frontend/npm-audit.json}
@@ -185,3 +197,32 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: browser-evidence, path: output/playwright/}
+
+  transaction-lab:
+    name: Isolated HTTP transaction lab
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    services:
+      postgres:
+        image: postgres:18.4
+        env: {POSTGRES_USER: paysure, POSTGRES_PASSWORD: paysure, POSTGRES_DB: paysure_test}
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U paysure -d paysure_test" --health-interval 5s --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgresql://paysure:paysure@127.0.0.1:5432/paysure_test
+      LIVE_MONEY_ENABLED: 'false'
+      PAYMENT_OPERATING_MODEL_APPROVED: 'false'
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version-file: backend/.python-version}
+      - run: python -m pip install uv==0.12.23
+      - run: uv sync --project backend --frozen --all-extras --group dev
+      - uses: grafana/setup-k6-action@v1
+        with: {k6-version: '1.0.0'}
+      - name: Run four isolated scenarios
+        run: bash scripts/load-lab.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: isolated-load, path: output/load/*.json}

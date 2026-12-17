@@ -82,7 +82,7 @@ def metrics(db):
         for name, query in statements.items()
     }
 
-    pool = db.get_bind().pool
+    pool = db.get_bind().engine.pool
     if hasattr(pool, "checkedout"):
         result["pool_checked_out"] = pool.checkedout()
         result["pool_size"] = pool.size()

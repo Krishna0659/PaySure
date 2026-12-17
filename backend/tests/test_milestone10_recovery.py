@@ -43,10 +43,16 @@ def test_truncated_archive_fails_before_restore(tmp_path):
 
 
 def test_encrypted_restore_integrity_and_safe_resume(tmp_path, monkeypatch):
-    key = tmp_path / "key"
-    key.write_bytes(os.urandom(32))
-    key.chmod(0o600)
-    monkeypatch.setenv("BACKUP_KEY_FILE", str(key))
+    if os.name == "nt":
+        # Windows chmod does not enforce POSIX mode bits. Keep the synthetic
+        # test key only in memory. Linux CI exercises the 0600 file contract.
+        ephemeral = os.urandom(32)
+        monkeypatch.setattr(backup, "key_bytes", lambda: ephemeral)
+    else:
+        key = tmp_path / "key"
+        key.write_bytes(os.urandom(32))
+        key.chmod(0o600)
+        monkeypatch.setenv("BACKUP_KEY_FILE", str(key))
     if not Path(backup.executable("pg_dump")).exists():
         pytest.fail(
             "PG_BIN must contain PostgreSQL 18 pg_dump and pg_restore; recovery cannot be skipped"

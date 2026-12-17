@@ -39,6 +39,8 @@ def pg_environment(url):
 
 
 def executable(name):
+    if os.name == "nt":
+        name += ".exe"
     return str(pathlib.Path(os.environ.get("PG_BIN", "/usr/bin")) / name)
 
 
@@ -60,22 +62,23 @@ def backup(url, destination):
                 [executable("pg_dump"), "--format=custom", "--no-owner", "--no-acl"],
                 env=pg_environment(url),
                 stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
             ) as process:
                 while chunk := process.stdout.read(1024 * 1024):
                     digest.update(chunk)
                     size += len(chunk)
                     target.write(encryptor.update(chunk))
                 # Never include provider/DB connection strings in errors.
-                process.stderr.read()
                 if process.wait() != 0:
                     raise RuntimeError("pg_dump failed")
             target.write(encryptor.finalize())
             target.write(encryptor.tag)
             target.flush()
             os.fsync(target.fileno())
+            target.close()
             os.replace(temp, path)
         finally:
+            target.close()
             temp.unlink(missing_ok=True)
     return {
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -98,7 +101,8 @@ def restore(url, source):
     if path.stat().st_size < len(MAGIC) + 12 + 16:
         raise ValueError("Truncated backup archive")
     with path.open("rb") as stream, tempfile.NamedTemporaryFile() as plain:
-        os.chmod(plain.name, 0o600)
+        if os.name != 'nt':
+            os.chmod(plain.name, 0o600)
         if stream.read(len(MAGIC)) != MAGIC:
             raise ValueError("Unknown backup format")
         nonce = stream.read(12)
@@ -125,6 +129,7 @@ def restore(url, source):
             ).scalar():
                 raise ValueError("Target must be empty; never overwrite a database")
         engine.dispose()
+        plain.seek(0)
         result = subprocess.run(
             [
                 executable("pg_restore"),
@@ -134,9 +139,9 @@ def restore(url, source):
                 "--no-acl",
                 "--dbname",
                 parsed.database,
-                plain.name,
             ],
             env=pg_environment(url),
+            stdin=plain,
             capture_output=True,
         )
         if result.returncode:
