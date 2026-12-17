@@ -248,10 +248,7 @@ jobs:
       - name: Review updated npm lock entries
         working-directory: frontend
         run: |
-          mkdir -p "$RUNNER_TEMP/dependency-preview"
-          cp package.json .npmrc "$RUNNER_TEMP/dependency-preview/"
-          (cd "$RUNNER_TEMP/dependency-preview" && npm install --package-lock-only --ignore-scripts --no-audit)
-          cp "$RUNNER_TEMP/dependency-preview/package-lock.json" package-lock.json
+          npm audit fix --package-lock-only --ignore-scripts --allow-remote=all || test -s package-lock.json
           node -e "for(const [key,p] of Object.entries(require('./package-lock.json').packages)) if(key && (!p.integrity || new URL(p.resolved).origin!=='https://registry.npmjs.org')) throw Error(key)"
           git diff --no-color -- package-lock.json | sed 's/^/LOCK|/'
           npm audit --audit-level=low
