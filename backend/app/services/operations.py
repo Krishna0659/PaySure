@@ -30,11 +30,12 @@ def set_money_control(db, enabled, reason, *, actor):
         from app.core.money import require_money_configuration
 
         require_money_configuration("incident resume")
+        alarms = metrics(db)
         if (
-            metrics(db)["reconciliation_open"]
-            or metrics(db)["unbalanced_operations"]
-            or metrics(db)["negative_protected_accounts"]
-            or metrics(db)["escrow_state_drift"]
+            alarms["reconciliation_open"]
+            or alarms["unbalanced_operations"]
+            or alarms["negative_protected_accounts"]
+            or alarms["escrow_state_drift"]
         ):
             raise HTTPException(
                 409, "Resolve accounting/reconciliation alarms before resuming"
@@ -72,12 +73,20 @@ def metrics(db):
         "inbox_quarantine": "SELECT count(*) FROM payment_inbox WHERE status='quarantined'",
         "recent_privilege_events": "SELECT count(*) FROM security_events WHERE action LIKE 'admin.%' AND created_at>now()-interval '24 hours'",
         "active_risk_holds": "SELECT count(*) FROM risk_holds",
+        "oldest_inbox_seconds": "SELECT greatest(0,extract(epoch from now()-min(created_at)))::bigint FROM payment_inbox WHERE status IN ('pending','processing')",
+        "oldest_outbox_seconds": "SELECT greatest(0,extract(epoch from now()-min(created_at)))::bigint FROM notification_outbox WHERE status IN ('queued','processing')",
         "healthy_workers": "SELECT count(*) FROM worker_heartbeats WHERE seen_at>now()-interval '90 seconds' AND status='running'",
     }
-    return {
+    result = {
         name: int(db.execute(text(query)).scalar_one())
         for name, query in statements.items()
     }
+
+    pool = db.get_bind().pool
+    if hasattr(pool, "checkedout"):
+        result["pool_checked_out"] = pool.checkedout()
+        result["pool_size"] = pool.size()
+    return result
 
 
 def heartbeat(db, key, status="running"):

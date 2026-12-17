@@ -45,6 +45,7 @@ services:
   worker:
     extends: {service: api}
     command: [python, -m, app.commands.worker]
+    stop_grace_period: 90s
     healthcheck: {disable: true}
   frontend:
     build:

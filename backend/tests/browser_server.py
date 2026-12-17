@@ -30,18 +30,33 @@ def run():
         # Test-owned provider transport; production verifier still validates signatures.
         orders={}
         def create(payload):
-            ref='order_'+uuid.uuid4().hex;orders[ref]={**payload,'id':ref};return orders[ref]
+            ref=f'order_fixture_{len(orders):012d}' if os.environ.get('PAYSURE_LOAD_FIXTURE') == '1' else 'order_'+uuid.uuid4().hex;orders[ref]={**payload,'id':ref};return orders[ref]
         def fetch(ref):
             order=ref.removeprefix('pay_');return {**orders[order],'id':ref,'order_id':order,'status':'captured','captured':True}
         import sys
         sys.modules['razorpay']=SimpleNamespace(Client=lambda **kwargs:SimpleNamespace(order=SimpleNamespace(create=create),payment=SimpleNamespace(fetch=fetch)))
         from app.main import app
         from fastapi import HTTPException
+        @app.get('/test-invariants')
+        def invariant_snapshot():
+            from app.services.operations import metrics
+            from app.models import Invoice, Milestone
+            with Session(engine) as db:
+                values = metrics(db)
+                return {"invoices": db.query(Invoice).count(),
+                        "milestones": db.query(Milestone).count(),
+                        "alarms": sum(values[k] for k in (
+                            "unbalanced_operations", "negative_protected_accounts",
+                            "escrow_state_drift", "reconciliation_open"))}
+
         @app.get('/test-token/{role}')
         def token(role:str):
             if role not in ('client','freelancer','admin'):raise HTTPException(404)
             now=int(time.time())
             return {'token':jwt.encode({'sub':'browser_'+role,'iss':settings.CLERK_ISSUER,'iat':now,'nbf':now-1,'exp':now+300,'v':2,'sid':'browser','azp':'http://127.0.0.1:58111','fva':[0,0]},private,algorithm='RS256',headers={'kid':'browser'})}
+        if os.environ.get("PAYSURE_LOAD_FIXTURE") == "1":
+            from tests.load_fixture import install
+            install(app, engine)
         import uvicorn
         uvicorn.run(app,host='127.0.0.1',port=58110,log_level='warning',access_log=False)
 

@@ -1,5 +1,10 @@
 """Database-backed quotas survive API worker changes. No token-derived identity."""
 
+import json
+import logging
+import time
+import uuid
+
 from fastapi import HTTPException
 from starlette.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
@@ -28,6 +33,32 @@ class HttpControls:
         self.app = app
 
     async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.handle(scope, receive, send)
+        started = time.perf_counter_ns()
+        request_id = uuid.uuid4().hex
+        scope.setdefault("state", {})["request_id"] = request_id
+        status = 500
+
+        async def observed(message):
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+                message["headers"] = [*message.get("headers", []),
+                                      (b"x-request-id", request_id.encode())]
+            await send(message)
+
+        try:
+            await self.handle(scope, receive, observed)
+        finally:
+            logging.getLogger("paysure.http").info(json.dumps({
+                "event": "http_completed", "request_id": request_id,
+                "route": getattr(scope.get("route"), "path", "unmatched"),
+                "status": status,
+                "elapsed_us": (time.perf_counter_ns() - started) // 1000,
+            }))
+
+    async def handle(self, scope, receive, send):
         kind = scope["type"]
         if kind not in ("http", "websocket"):
             return await self.app(scope, receive, send)

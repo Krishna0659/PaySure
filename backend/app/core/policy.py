@@ -238,9 +238,20 @@ def atomic_command(function):
                         raise
                     db.rollback()
                     time.sleep(0.01 * (attempt + 1))
-        except Exception:
+        except Exception as exc:
             if depth == 0:
                 db.rollback()
+                if function.__module__.rsplit(".", 1)[-1] in {
+                    "payment_service", "provider_settlement", "settlement_service",
+                    "escrow_service", "payment_inbox", "accounting",
+                }:
+                    import logging
+                    import json
+                    logging.getLogger("paysure.commands").warning(json.dumps({
+                        "event": "financial_command_failed",
+                        "command": function.__name__,
+                        "category": "rejected" if isinstance(exc, HTTPException) else "error",
+                    }))
             raise
         finally:
             db.info["project_command_depth"] = depth

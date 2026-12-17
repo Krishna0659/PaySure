@@ -1,0 +1,77 @@
+PostgreSQL 16.11, compiled by Visual C++ build 1944, 64-bit
+scheduler_processes 1 wins 1 immediate_repeat_blocked
+scheduler_processes 2 wins 1 immediate_repeat_blocked
+scheduler_processes 4 wins 1 immediate_repeat_blocked
+baseline Insert on postings  (cost=1237.33..1237.41 rows=0 width=0) (actual time=28.339..28.346 rows=0 loops=1)
+  Buffers: shared hit=371 read=1 dirtied=3 written=2
+  CTE candidate
+    ->  Limit  (cost=1228.99..1229.00 rows=1 width=18) (actual time=20.099..20.102 rows=1 loops=1)
+          Buffers: shared hit=334
+          ->  LockRows  (cost=1228.99..1243.96 rows=1198 width=18) (actual time=20.096..20.098 rows=1 loops=1)
+                Buffers: shared hit=334
+                ->  Sort  (cost=1228.99..1231.98 rows=1198 width=18) (actual time=20.003..20.005 rows=1 loops=1)
+                      Sort Key: jobs.available_at, jobs.id
+                      Sort Method: quicksort  Memory: 105kB
+                      Buffers: shared hit=333
+                      ->  Seq Scan on jobs  (cost=0.00..1223.00 rows=1198 width=18) (actual time=18.563..19.291 rows=1200 loops=1)
+                            Filter: ((status = 'pending'::text) AND (available_at <= now()))
+                            Rows Removed by Filter: 50000
+                            Buffers: shared hit=327
+  CTE changed
+    ->  Update on jobs jobs_1  (cost=0.29..8.33 rows=1 width=66) (actual time=21.694..21.701 rows=1 loops=1)
+          Buffers: shared hit=348
+          ->  Nested Loop  (cost=0.29..8.33 rows=1 width=66) (actual time=20.233..20.238 rows=1 loops=1)
+                Buffers: shared hit=337
+                ->  CTE Scan on candidate c  (cost=0.00..0.02 rows=1 width=32) (actual time=20.158..20.161 rows=1 loops=1)
+                      Buffers: shared hit=334
+                ->  Index Scan using jobs_pkey on jobs jobs_1  (cost=0.29..8.31 rows=1 width=10) (actual time=0.061..0.062 rows=1 loops=1)
+                      Index Cond: (id = c.id)
+                      Buffers: shared hit=3
+  ->  Nested Loop  (cost=0.00..0.07 rows=2 width=16) (actual time=21.711..21.732 rows=2 loops=1)
+        Buffers: shared hit=348
+        ->  CTE Scan on changed  (cost=0.00..0.02 rows=1 width=4) (actual time=21.701..21.708 rows=1 loops=1)
+              Buffers: shared hit=348
+        ->  Values Scan on "*VALUES*"  (cost=0.00..0.03 rows=2 width=4) (actual time=0.005..0.012 rows=2 loops=1)
+Planning:
+  Buffers: shared hit=97
+Planning Time: 6.949 ms
+Trigger for constraint postings_id_fkey on postings: time=1.063 calls=2
+Execution Time: 30.962 ms
+partial Insert on postings  (cost=9.14..9.21 rows=0 width=0) (actual time=4.855..4.861 rows=0 loops=1)
+  Buffers: shared hit=43 read=2
+  CTE candidate
+    ->  Limit  (cost=0.28..0.81 rows=1 width=18) (actual time=0.262..0.265 rows=1 loops=1)
+          Buffers: shared hit=2 read=2
+          ->  LockRows  (cost=0.28..643.08 rows=1212 width=18) (actual time=0.259..0.261 rows=1 loops=1)
+                Buffers: shared hit=2 read=2
+                ->  Index Scan using ready on jobs  (cost=0.28..630.96 rows=1212 width=18) (actual time=0.193..0.194 rows=1 loops=1)
+                      Index Cond: (available_at <= now())
+                      Filter: (status = 'pending'::text)
+                      Buffers: shared hit=1 read=2
+  CTE changed
+    ->  Update on jobs jobs_1  (cost=0.29..8.33 rows=1 width=66) (actual time=1.529..1.535 rows=1 loops=1)
+          Buffers: shared hit=17 read=2
+          ->  Nested Loop  (cost=0.29..8.33 rows=1 width=66) (actual time=0.393..0.397 rows=1 loops=1)
+                Buffers: shared hit=5 read=2
+                ->  CTE Scan on candidate c  (cost=0.00..0.02 rows=1 width=32) (actual time=0.317..0.319 rows=1 loops=1)
+                      Buffers: shared hit=2 read=2
+                ->  Index Scan using jobs_pkey on jobs jobs_1  (cost=0.29..8.31 rows=1 width=10) (actual time=0.068..0.068 rows=1 loops=1)
+                      Index Cond: (id = c.id)
+                      Buffers: shared hit=3
+  ->  Nested Loop  (cost=0.00..0.07 rows=2 width=16) (actual time=1.542..1.559 rows=2 loops=1)
+        Buffers: shared hit=17 read=2
+        ->  CTE Scan on changed  (cost=0.00..0.02 rows=1 width=4) (actual time=1.534..1.541 rows=1 loops=1)
+              Buffers: shared hit=17 read=2
+        ->  Values Scan on "*VALUES*"  (cost=0.00..0.03 rows=2 width=4) (actual time=0.003..0.008 rows=2 loops=1)
+Planning:
+  Buffers: shared hit=119 read=1
+Planning Time: 11.780 ms
+Trigger for constraint postings_id_fkey on postings: time=1.035 calls=2
+Execution Time: 7.748 ms
+{"processes": 1, "tps": 349.24, "p50_p95_p99_us": [2263, 2773, 3529], "check": "51200|1200|2400|0|0", "deadlocks_cumulative": 0}
+{"processes": 2, "tps": 496.37, "p50_p95_p99_us": [2460, 3428, 5008], "check": "51200|1200|2400|0|0", "deadlocks_cumulative": 0}
+{"processes": 4, "tps": 506.43, "p50_p95_p99_us": [3063, 7357, 12181], "check": "51200|1200|2400|0|0", "deadlocks_cumulative": 0}
+restore_verified_seconds 5.442 post_dump_marker_absent
+pg_ctl stop
+waiting for server to shut down........ done
+server stopped

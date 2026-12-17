@@ -72,6 +72,18 @@
       "minimum": 1,
       "owner": "Engineering on-call",
       "action": "Restart worker; confirm leased work recovery"
+    },
+    {
+      "metric": "oldest_inbox_seconds",
+      "threshold": 900,
+      "owner": "Engineering on-call",
+      "action": "Inspect queue role, leases and provider health. Do not replay charges."
+    },
+    {
+      "metric": "oldest_outbox_seconds",
+      "threshold": 900,
+      "owner": "Engineering on-call",
+      "action": "Inspect queue role, leases and provider health. Do not replay charges."
     }
   ]
 }

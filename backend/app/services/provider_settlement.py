@@ -83,6 +83,14 @@ def reserve(db,invoice_id,kind,amount,key,*,actor):
     return item
 
 
+def scoped_payment(db, item):
+    payment = db.get(Payment, item.payment_id)
+    if (not settings.RAZORPAY_KEY_ID or item.provider_scope != settings.RAZORPAY_KEY_ID
+            or not payment or payment.provider_scope != item.provider_scope):
+        raise HTTPException(409, 'Settlement provider scope mismatch')
+    return payment
+
+
 def request_view(item,payment):
     return {'id':str(item.id),'kind':item.kind,'amount':item.amount_paise,'payment':payment.razorpay_payment_id,'beneficiary':item.beneficiary_reference,'reference':item.provider_reference}
 
@@ -99,7 +107,7 @@ def prepare_dispatch(db,intent_id):
     user=db.get(User,item.user_id,populate_existing=True)
     if not user.is_active:raise HTTPException(409,'Account disabled')
     item.status='sending';item.updated_at=datetime.now(timezone.utc)
-    return request_view(item,db.get(Payment,item.payment_id))
+    return request_view(item,scoped_payment(db,item))
 
 @atomic_command
 def unknown(db,intent_id,error):
@@ -110,6 +118,10 @@ def unknown(db,intent_id,error):
 def dispatch(db,intent_id):
     request=prepare_dispatch(db,intent_id)
     if request is None:return
+    send_prepared(db, intent_id, request)
+
+
+def send_prepared(db, intent_id, request):
     try:evidence=adapter().create(request)
     except Exception as error:
         unknown(db,intent_id,error);return
@@ -123,11 +135,11 @@ def apply_evidence(db,intent_id,evidence):
     from app.models import Invoice
     invoice=db.query(Invoice).filter_by(id=item.invoice_id).with_for_update().one()
     db.refresh(item)
-    payment=db.get(Payment,item.payment_id)
+    payment=scoped_payment(db,item)
     source_field='payment_id' if item.kind=='refund' else 'source'
     if evidence.get(source_field)!=payment.razorpay_payment_id or type(evidence.get('amount')) is not int or evidence['amount']!=item.amount_paise or evidence.get('currency')!='INR' or not isinstance(evidence.get('id'),str):
         raise HTTPException(409,'Provider settlement terms mismatch')
-    if item.provider_scope!=settings.RAZORPAY_KEY_ID or (item.provider_reference and item.provider_reference!=evidence['id']):raise HTTPException(409,'Provider reference mismatch')
+    if not evidence['id'].strip() or (item.provider_reference and item.provider_reference!=evidence['id']):raise HTTPException(409,'Provider reference mismatch')
     if item.kind=='transfer' and evidence.get('recipient')!=item.beneficiary_reference:raise HTTPException(409,'Transfer beneficiary mismatch')
     # Unsolicited evidence cannot consume an undispatched reservation.
     if item.status=='reserved':raise HTTPException(409,'Intent was not dispatched')
@@ -140,6 +152,9 @@ def apply_evidence(db,intent_id,evidence):
         item.status='succeeded'
         reversed_amount=evidence.get('amount_reversed',0)
         if type(reversed_amount) is not int or not item.reversal_paise<=reversed_amount<=item.amount_paise:raise HTTPException(409,'Invalid reversal evidence')
+        if ((state == 'reversed' and reversed_amount != item.amount_paise)
+                or (state == 'partially_reversed' and not 0 < reversed_amount < item.amount_paise)):
+            raise HTTPException(409, 'Reversal status conflicts with amount')
         if reversed_amount>item.reversal_paise:
             delta=reversed_amount-item.reversal_paise
             post(db,f'provider-reversal:{item.id}:{reversed_amount}',str(invoice.id),[('clearing:razorpay','clearing',-delta),(source,source.split(':')[0],delta)])
@@ -158,7 +173,7 @@ def apply_evidence(db,intent_id,evidence):
 
 def reconcile_intent(db,intent_id):
     item=db.get(SettlementIntent,intent_id)
-    request=request_view(item,db.get(Payment,item.payment_id));db.rollback()
+    request=request_view(item,scoped_payment(db,item));db.rollback()
     evidence=adapter().reconcile(request)
     return apply_evidence(db,intent_id,evidence)
 
@@ -170,23 +185,48 @@ def flag_issue(db,key,reference,category,detail):
     return item
 
 
-def reconcile_all(db):
-    # Investigation reads run even while money movement is disabled.
-    ids=[row.id for row in db.query(SettlementIntent).filter(SettlementIntent.status.in_(['sending','unknown','pending','succeeded','partially_reversed'])).all()];db.rollback()
-    for intent_id in ids:
+def scoped_ids(db, model, predicate, stop=None):
+    # Seek on the PK. Release each page before any provider request.
+    # New UUIDs behind the cursor are eligible on the next sweep.
+    last = None
+    while stop is None or not stop.is_set():
+        query = db.query(model.id).filter(
+            model.provider_scope == settings.RAZORPAY_KEY_ID, predicate)
+        if last is not None:
+            query = query.filter(model.id > last)
+        page = [row.id for row in query.order_by(model.id).limit(128).all()]
+        db.rollback()
+        for key in page:
+            if stop is not None and stop.is_set():
+                return
+            yield key
+        if len(page) < 128:
+            return
+        last = page[-1]
+
+
+def reconcile_all(db, stop=None):
+    count = 0
+    active = SettlementIntent.status.in_(
+        ['sending','unknown','pending','succeeded','partially_reversed'])
+    for intent_id in scoped_ids(db, SettlementIntent, active, stop):
+        count += 1
         try:reconcile_intent(db,intent_id)
         except Exception as error:
             db.rollback();flag_issue(db,f'settlement:{intent_id}',str(intent_id),'provider_difference',type(error).__name__)
-    return len(ids)
+    return count
 
 
-def reconcile_payments(db):
-    from app.core.amounts import paise
-    ids=[p.id for p in db.query(Payment).filter_by(status='captured',provider_scope=settings.RAZORPAY_KEY_ID).all()];db.rollback()
+def reconcile_payments(db, stop=None):
+    count = 0
     from app.services.payment_service import get_razorpay_client, validate_capture
     provider=get_razorpay_client(read_only=True)
-    for payment_id in ids:
-        payment=db.get(Payment,payment_id)
+    for payment_id in scoped_ids(db, Payment, Payment.status == 'captured', stop):
+        count += 1
+        payment=db.get(Payment,payment_id, populate_existing=True)
+        if not payment or payment.provider_scope != settings.RAZORPAY_KEY_ID or payment.status != 'captured':
+            db.rollback()
+            continue
         reference=payment.razorpay_payment_id
         expected_refund=db.query(func.coalesce(func.sum(SettlementIntent.amount_paise),0)).filter(SettlementIntent.payment_id==payment_id,SettlementIntent.kind=='refund',SettlementIntent.status=='succeeded').scalar()
         capture_key=f'capture:{payment.provider_scope}:{reference}'
@@ -203,7 +243,7 @@ def reconcile_payments(db):
                 flag_issue(db,f'fees:{payment_id}',str(payment_id),'unapproved_provider_fees','Provider fees/tax require approved accounting treatment')
         except Exception as error:
             db.rollback();flag_issue(db,f'payment:{payment_id}',str(payment_id),'payment_difference',type(error).__name__)
-    return len(ids)
+    return count
 
 @atomic_command
 def chargeback(db,verified):
@@ -231,12 +271,21 @@ def chargeback(db,verified):
 
 
 def dispatch_once(db):
-    item=db.query(SettlementIntent.id).filter_by(status='reserved').order_by(SettlementIntent.created_at).first()
-    intent_id=item.id if item else None;db.rollback()
-    if intent_id:
-        try:dispatch(db,intent_id)
-        except HTTPException:
-            db.rollback()  # blocked reservation remains visible and intact
-            return False
-        return True
+    # Discovery is advisory. prepare_dispatch locks invoice and refreshes
+    # the intent before committing sending. Never replay a sending intent.
+    candidates = db.query(SettlementIntent.id).filter_by(
+        status='reserved', provider_scope=settings.RAZORPAY_KEY_ID
+    ).order_by(SettlementIntent.created_at, SettlementIntent.id).limit(16).all()
+    db.rollback()
+    for (intent_id,) in candidates:
+        try:
+            request = prepare_dispatch(db, intent_id)
+        except HTTPException as exc:
+            db.rollback()
+            if exc.status_code == 503:
+                return False
+            continue
+        if request is not None:
+            send_prepared(db, intent_id, request)
+            return True
     return False

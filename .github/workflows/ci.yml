@@ -8,7 +8,7 @@ permissions:
 jobs:
   backend:
     name: Backend / ${{ matrix.suite }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -55,7 +55,26 @@ jobs:
           uv sync --project backend --all-extras --group dev --frozen
           bash scripts/export-requirements.sh
           git diff --exit-code -- backend/requirements.txt backend/requirements-providers.txt backend/requirements-dev.txt
+      - name: Baseline on original source (isolated database)
+        if: matrix.suite == 'migration-infrastructure' && github.ref == 'refs/heads/sandbox/transactional-reliability'
+        uses: actions/checkout@v5
+        with:
+          ref: 942a9d7e029179ac84c1458dd1eb6c31abe5707e
+          path: original
+          persist-credentials: false
+      - name: Record original test count
+        if: matrix.suite == 'migration-infrastructure' && github.ref == 'refs/heads/sandbox/transactional-reliability'
+        working-directory: original/backend
+        env:
+          TEST_DATABASE_URL: postgresql://paysure:paysure@127.0.0.1:5432/paysure_test_baseline
+          DATABASE_URL: postgresql://paysure:paysure@127.0.0.1:5432/paysure_test_baseline
+        run: |
+          PGPASSWORD=paysure createdb -h 127.0.0.1 -U paysure paysure_test_baseline
+          uv run --frozen --all-extras --group dev pytest -q -ra --junitxml=baseline.xml
       - name: Run ${{ matrix.suite }}
+        if: '!cancelled()'
+        env:
+          RECOVERY_EVIDENCE_FILE: recovery.json
         working-directory: backend
         run: uv run --frozen --all-extras --group dev pytest -q -ra -m '${{ matrix.selection }}' --junitxml=results.xml
       - name: Build wheel and source distribution using locked build dependencies
@@ -70,10 +89,13 @@ jobs:
         if: always()
         with:
           name: backend-${{ matrix.suite }}
-          path: backend/results.xml
+          path: |
+            backend/results.xml
+            backend/recovery.json
+            original/backend/baseline.xml
   frontend:
     name: Frontend / clean install, config, lint and build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       VITE_API_URL: http://localhost:8000
       VITE_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS50ZXN0JA
@@ -93,38 +115,39 @@ jobs:
       - run: npm run lint
       - run: npm run build
   dependencies:
-    name: Dependencies / no advisory exceptions
-    runs-on: ubuntu-latest
+    name: Python dependencies / no advisory exceptions
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
-        with:
-          python-version-file: backend/.python-version
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: frontend/.node-version
+        with: {python-version-file: backend/.python-version}
       - run: python -m pip install uv==0.12.23
-      - run: npm install --global npm@12.2.0
       - run: uv sync --project backend --frozen --all-extras --group dev
       - name: Python advisory gate (runtime, providers and development)
         working-directory: backend
         run: uv run --frozen --all-extras --group dev pip-audit --local --format json --output python-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: python-advisories, path: backend/python-audit.json}
+  javascript-advisories:
+    name: JavaScript dependencies / no advisory exceptions
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: {node-version-file: frontend/.node-version}
+      - run: npm install --global npm@12.2.0
       - name: JavaScript advisory gate (including build dependencies)
-        if: '!cancelled()'
         working-directory: frontend
         run: |
           npm ci
           npm audit --audit-level=low --json > npm-audit.json
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: dependency-advisories
-          path: |
-            backend/python-audit.json
-            frontend/npm-audit.json
+        with: {name: javascript-advisories, path: frontend/npm-audit.json}
   browser:
     name: Browser / isolated provider and identity fixtures
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:18.4
