@@ -6,11 +6,11 @@
 
 # 💳 PaySure
 
-### Milestone-Based Escrow Payment Protection Platform
+### Milestone-Based Payment Protection Sandbox
 
 *A prototype for milestone-based freelance payment protection.*
 
-Checkout the live website --> https://paysure-ashen.vercel.app
+[Demo URL](https://paysure-ashen.vercel.app) · [Engineering report](docs/TRANSACTIONAL_SCALABILITY.md) · [Release checklist](docs/release-checklist.md)
 
 [![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.142-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
@@ -23,6 +23,7 @@ Checkout the live website --> https://paysure-ashen.vercel.app
 
 ## 📋 Table of Contents
 
+- [Sandbox results](#sandbox-results)
 - [Overview](#-overview)
 - [Features](#-features)
 - [How It Works](#-how-it-works)
@@ -39,13 +40,37 @@ Checkout the live website --> https://paysure-ashen.vercel.app
 
 ---
 
+## Sandbox results
+
+[Verified CI run at b141049](https://github.com/Krishna0659/PaySure/actions/runs/50021668133) · **356 backend tests passed**, up from 333 on the original revision. All eight jobs passed, including the browser journey, migration checks, both dependency audits and the HTTP load tests.
+
+| Four virtual users on an isolated API | Completed workflows/s | HTTP p50 | HTTP p95 | HTTP p99 |
+|---|---:|---:|---:|---:|
+| Create an invoice with two milestones | 75.13 | 51.75 ms | 64.54 ms | 74.64 ms |
+| Submit, approve and release a funded milestone | 24.70 | 43.42 ms | 82.42 ms | 100.69 ms |
+
+The two successful scenarios completed 200 invoices and 40 releases. Separate runs checked 200 invalid totals and 40 duplicate callback and approval races. All four runs recorded zero unexpected responses and passed the accounting checks. Latency percentiles describe HTTP requests, including setup and verification. These short, synthetic workloads use local payment adapters. Production capacity and official provider integration remain unverified.
+
+- **Accounting and recovery.** Integer-paise journal entries, scoped provider references and attempt fencing protect concurrent operations. Tests cover disputed allocations, late events, throttling and a process crash after simulated provider acceptance. Internal settlement never proves bank credit.
+- **Worker scaling.** One, two and four Linux worker processes each completed 200 jobs with zero deadlocks. The default remains one lane because scaling varied across trials. A PostgreSQL advisory lock and a five-minute database gate coordinate reconciliation.
+- **Query performance.** On 51,000 inbox rows the active-claim index reduced median query time from 7.325 ms to 0.025 ms in this run. The test used seven measured selections after warm-up on each revision.
+- **Operations.** Request IDs, timing logs, pool gauges and queue-age alerts support investigation. The encrypted restore drill compared 34 tables in 0.197 seconds including target creation, with zero accounting drift. It rejected tampering and excluded a post-backup marker. Persistent scheduling, offsite recovery and paging still need deployment verification.
+
+### Run and verify the upgrade
+
+In an isolated sandbox, back up the database and run `uv run --frozen alembic upgrade head` from `backend/` with the migration owner. Revision `d6e7f8a9b0c1` builds an index that can block writes during creation. Plan a maintenance window for populated databases. Start the API and workers with restricted credentials and verify `/ready`. Keep all money and provider approval switches off.
+
+Run `python -m app.commands.worker` from the activated backend environment. Set `WORKER_CONCURRENCY` to 1–8 and select queues using `WORKER_ROLES` (default `inbox,jobs,email,settlement,reconcile`). Use a direct or session-pooled PostgreSQL connection for advisory locking.
+
+[Transaction boundaries](docs/CONCURRENCY_MODEL.md) · [Financial rules](docs/FINANCIAL_INVARIANTS.md) · [Reproduce benchmarks](docs/PERFORMANCE_REPORT.md) · [Worker operations](docs/WORKER_SCALING.md) · [Restore procedure](docs/RECOVERY_DRILL.md) · [Tradeoffs and review gaps](docs/ENGINEERING_TRADEOFFS.md)
+
 ## 🌟 Overview
 
-**PaySure** is a full-stack milestone-based escrow payment platform designed for the freelance economy. It solves the core trust problem in client-freelancer relationships:
+**PaySure** is a full-stack sandbox for milestone-based freelance payments. It models a common problem for clients and freelancers.
 
 > *Clients fear paying for work that isn't delivered. Freelancers fear delivering work without payment.*
 
-The intended promise is to lock client funds before work and release them per approved milestone. This prototype does **not** yet satisfy that promise safely: remaining accounting, dispute and reconciliation defects block real-money operation. It is not an approved escrow custodian.
+The prototype models funding, milestone acceptance, disputes, refunds and releases using simulated provider responses. PaySure is not an approved escrow custodian. **Real-money operation remains blocked.**
 
 **Domain:** FinTech / Freelance / Gig Economy  
 **Target Market:** India (INR currency, Razorpay payment gateway)  
@@ -188,7 +213,7 @@ Step 5: All milestones completed → Escrow fully released → Invoice marked co
 
 ## 🗄 Database Design
 
-### Entity Overview (12 application tables + Alembic version table)
+### Core entities (simplified schema)
 
 ```
 users ──────────────────────────────────────────┐
@@ -486,20 +511,9 @@ Run `uv run --frozen --all-extras --group dev pip-audit --local` from `backend`.
 
 ---
 
-## 📊 Platform Statistics (Demo)
-
-| Metric | Value |
-|--------|-------|
-| Active Freelancers | 12,000+ |
-| Escrow Volume | ₹42 Cr+ |
-| Payment Success Rate | 99% |
-| Dispute Resolution Time | < 24 hr |
-
----
-
 ## 🔮 Future Roadmap
 
-- [ ] Background task queue (Celery + Redis) for scheduled auto-approval
+- [ ] Verify sustained worker capacity and offsite recovery in an isolated deployment
 - [ ] PDF invoice export
 - [ ] File attachments in chat (S3 / Cloudflare R2)
 - [ ] Freelancer discovery marketplace
