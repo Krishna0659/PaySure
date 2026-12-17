@@ -221,7 +221,12 @@ jobs:
       - run: uv sync --project backend --frozen --all-extras --group dev
       - uses: grafana/setup-k6-action@v1
         with: {k6-version: '1.0.0'}
+      - name: Verify isolated reverse proxy and TLS
+        env:
+          DATABASE_URL: postgresql://paysure:paysure@127.0.0.1:5432/paysure_test
+        run: bash scripts/staging-probe.sh
       - name: Run four isolated scenarios
+        if: '!cancelled()'
         run: bash scripts/load-lab.sh
       - uses: actions/upload-artifact@v4
         if: always()
@@ -243,6 +248,10 @@ jobs:
       - name: Review updated npm lock entries
         working-directory: frontend
         run: |
-          npm update --package-lock-only --ignore-scripts --no-audit react-router-dom react-router eslint @eslint/config-array minimatch vite semver cross-spawn zod
+          mkdir -p "$RUNNER_TEMP/dependency-preview"
+          cp package.json .npmrc "$RUNNER_TEMP/dependency-preview/"
+          (cd "$RUNNER_TEMP/dependency-preview" && npm install --package-lock-only --ignore-scripts --no-audit)
+          cp "$RUNNER_TEMP/dependency-preview/package-lock.json" package-lock.json
+          node -e "for(const [key,p] of Object.entries(require('./package-lock.json').packages)) if(key && (!p.integrity || new URL(p.resolved).origin!=='https://registry.npmjs.org')) throw Error(key)"
           git diff --no-color -- package-lock.json | sed 's/^/LOCK|/'
           npm audit --audit-level=low
